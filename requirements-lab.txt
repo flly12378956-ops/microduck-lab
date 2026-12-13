@@ -1,0 +1,7 @@
+# Optional offline lab on x86-64 Linux. Tested with Python 3.12.
+# Do not replace a vendor's Jetson Python/NumPy/CUDA stack with these pins.
+mujoco==3.10.0
+numpy==2.4.1
+opencv-python-headless==4.11.0.86
+pyserial==3.5
+dynamixel-sdk==3.8.4
