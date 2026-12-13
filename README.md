@@ -1,2 +1,81 @@
 # microduck-lab
+
 Microduck biped robotics lab for Jetson, simulation, telemetry and replay
+
+![Microduck Lab 项目概览和历史 W28 扭转曲线](docs/assets/overview.svg)
+
+一个基于 [Pollen Robotics Microduck](https://github.com/pollen-robotics/microduck) 的双足机器人改装实验仓库。这一版面向 V23.4 打印机身、Jetson Orin Nano Super 8GB、十台 STS3250 和 ICM-42688-P。目标是让一次动作从输入、判断、异常记录到复算都有迹可查。
+
+**当前版本能离线演练、采集 IMU、运行接触仿真和视觉任务。没有舵机写入后端，也没有实机连续行走、跟人或避障验收。** 所有公开传感器示例均为合成输入或仿真输出。
+
+[五分钟上手](#五分钟上手) · [仿真实验](sim/README.md) · [Jetson 采集](s6/README.md) · [视觉巡检](vision/README.md) · [记录与复盘](docs/experiments.md) · [AI 协作](docs/AI.md)
+
+## 五分钟上手
+
+只需 Python 3.10 或更新版本。可以直接在电脑上运行，先不连接任何机器人设备。下载 ZIP 后解压，在含有 `README.md` 和 `microduck_lab` 的目录打开终端。使用 Git 获取项目时执行下面两行。
+
+```bash
+git clone https://github.com/flly12378956-ops/microduck-lab.git
+cd microduck-lab
+```
+
+```bash
+python -m microduck_lab demo --scenario tilt --out runs/first
+python -m microduck_lab replay runs/first
+python -m microduck_lab waves
+```
+
+Linux 上如果只有 `python3`，用它替换 `python`。Windows 也可以用 `py -3`。
+
+1. 双击打开 `runs/first/report.html`。第 300 帧出现 18° 的合成倾斜，状态锁定为 `STOP_LATCHED`。事件文件保留触发前后各 200 帧，加上触发帧共 401 帧。
+2. 第二条命令重新执行判断，逐字节核对原始帧、决策、事件、报告及清单。看到 `REPLAY MATCH` 表示复算一致。不要把文件完整性当成数据来源证明。
+3. 第三条命令复核 54 个历史仿真工况。预期为 3 次走完、30 次受控停车、21 次未达标。
+4. 换一个新输出目录，再试 `--scenario tracking` 或 `--scenario lost_target`。已有目录不会被覆盖。
+
+## 我现在应该打开哪里
+
+| 目标 | 入口 | 可核对的结果 |
+|---|---|---|
+| 记录传感器、关节目标和异常 | [事件记录与回放](docs/experiments.md) | 时间顺序、第一处故障、事件窗口、SHA-256 |
+| Jetson 上只接好了 IMU | [S6 采集和电脑复核](s6/README.md) | 设备身份、定时抖动、FIFO 样本、原设置恢复 |
+| 整理舵机编号和零点 | [轴表模板](bench/records/axes.csv) · [准备步骤](bench/README.md) | 15 个关节字段与同总线重号检查 |
+| 重放步态和比较控制器 | [MuJoCo 实验](sim/README.md) | 四次落脚、步长、间隔、扭转、滑移与饱和 |
+| 复盘抓地力变化 | [交互图表源码](docs/waves.html) · [统计表](examples/simulation/waves.csv) | 下载后用浏览器打开 HTML，可逐条切换 54 组案例 |
+| 测试识别与巡检 | [双工位任务](vision/README.md) | 标记识别、取证、前后变化、掉帧与超时 |
+| 让 AI 协助调试和整理 | [可复制提示词](docs/AI.md) · [可选技能](extras/microduck-lab/SKILL.md) | 带命令、证据、失败反例的实验记录 |
+
+## 一次看似成功的四步实验
+
+原始 W28 中，模拟机身前移了 82.22 mm，足底扭转却达到 0.768°。仅看位移就会漏掉这个问题。下表是同一摩擦突降条件下的复算。每步长度按落脚时双足参考点沿前进方向的距离计算。
+
+| W28 / 14 s | 每步长度，mm | 最长间隔 | 峰值扭转 | 横向净偏移 |
+|---|---|---:|---:|---:|
+| 历史输入重放 | 21.78 / 22.10 / 22.35 / 21.36 | 652 ms | 0.768° | 10.68 mm |
+| 角速度触发局部修正 | 21.78 / 22.10 / 20.50 / 21.10 | 666 ms | 0.460° | 2.67 mm |
+
+模型上身固定，质量假设为 2.824 kg。`trim` 在这项开发案例达到了单步 ≥20 mm、步间隔 ≤700 ms 和支撑扭转 ≤0.50° 的筛查目标。低摩擦条带仍然只有两步。模型没有验证导线拉扯、零件碰撞、实机发热或材料承重。
+
+![16组配对条件的完整结果，固定参考3组通过，局部调整8组通过](docs/assets/sensitivity.svg)
+
+[逐条查看实验结果](examples/simulation/sensitivity.csv) · [复现全部 32 次运行](sim/sweep.py)
+
+值得继续查的两个反例是 `unexpected_8` 和 `noisy`。在平地增加未预估的 8 ms 延迟或把模拟陀螺噪声提高到 0.8 °/s 后，局部修正方案误触发了提前收步。16 组里包含拟合条件，结果仅用于比较这两套程序。
+
+## 测试和维护
+
+```bash
+python tools/verify.py
+```
+
+完整测试使用 Linux / WSL、Python 3.12、C 编译器和 Linux V4L2 开发头文件。以下命令在独立环境运行，不需要相机、GPU、机器人或神经网络权重。
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-lab.txt
+python tools/verify.py --full --timed-s6
+```
+
+`--timed-s6` 会额外花约 78 秒，使用模拟 I²C 设备。检查范围见 [验证说明](docs/verification.md)。新实验请从 [记录模板](docs/experiment-template.md) 开始。实测数据、相机画面、序列号、身份凭据和下载权重保存在 `private/` 或仓库外。
+
+本项目独立维护。原项目、工具依赖、公开数据来源和分发说明见 [NOTICE.md](NOTICE.md)。

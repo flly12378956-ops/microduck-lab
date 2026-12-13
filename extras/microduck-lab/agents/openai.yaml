@@ -1,0 +1,4 @@
+interface:
+  display_name: "Microduck 实机与仿真助手"
+  short_description: "检查机器鸭工程、核对采集记录、定位步态异常并验证软件改动"
+  default_prompt: "用 $microduck-lab 检查我的 Microduck 工程，按现有数据选择本周最值得做的一项离线验证。"
