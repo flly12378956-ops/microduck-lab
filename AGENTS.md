@@ -10,3 +10,12 @@
 - 快速检查用 `python tools/verify.py`。Linux 全量检查用 `python tools/verify.py --full`。修改 S6 后加 `--timed-s6`。
 - 实测数据、主机和设备标识、图像、网络配置、密钥、权重均留在 `private/` 或仓库外。共享前先查看暂存差异，再运行 `python tools/check_public.py`。
 - 每次实验记录实际运行的命令、环境、输入来源、结果和未验证范围。可按 `docs/experiment-template.md` 记录。
+
+## 完成修改后同步 GitHub
+
+本仓库支持用户对当前工作副本的持续发布授权。用 `git config --local --get microduck.syncTarget` 查看本机记录的授权目标。该记录只供助手读取，不会随克隆传播。最新用户指示优先。
+
+1. 如果用户已授权持续同步，完成每轮修改后直接提交并推送本次可公开的工作成果。核对当前分支、`origin` 的推送地址及待推送提交，确保与授权的仓库和分支一致。无改动时无需空提交。
+2. 仅暂存本次相关的文件或代码块，检查暂存差异，运行相关测试、`git diff --cached --check` 和 `python tools/check_public.py`。保留本地私有数据和无关修改。
+3. 用普通推送保留远端历史。遇到分歧时先获取远端更新并核查冲突，不强制推送，不覆盖他人的工作。
+4. 用 `git ls-remote origin refs/heads/main` 核对远端分支与本地提交，回复时附上提交链接。如有未同步的部分，明确列出原因和本地状态。
