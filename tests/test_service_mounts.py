@@ -30,6 +30,36 @@ class R2Test(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Expected one original"):
                 core.input_paths(root)
 
+    def test_xl330_plate_check_rejects_blind_or_thinned_seats(self):
+        a = core.box((31, -28, 322.1279766), (54, 9, 325.1279766))
+        b = core.box((-14.27151075, -28, 299), (-11.27151075, 9, 323))
+        c = core.box((34, 18.65, 303), (71, 21.65, 326))
+        for x in (-8, 8):
+            for y in (-22.5, 7.5):
+                u, v = 42.34848925 - x, -2.25 + y
+                a -= core.cyl((u, v, 321), (u, v, 326), 1.13)
+                z = 310.6279766 - x
+                b -= core.cyl((-15, v, z), (-10, v, z), 1.13)
+                u, z = 44.72848925 - y, 314.5279766 - x
+                c -= core.cyl((u, 18, z), (u, 22, z), 1.13)
+        parts = {"U09R": a, "U10R": b + c}
+        rows = core.xl330_lands(parts)
+        self.assertEqual(len(rows), 12)
+        self.assertEqual(sum(row["samples"] for row in rows.values()), 1152)
+        for row in rows.values():
+            self.assertEqual(row["min_mm"], 3.0)
+            self.assertEqual(row["max_mm"], 3.0)
+        with self.assertRaisesRegex(ValueError, "obstructs"):
+            core.xl330_lands({**parts, "U09R": a.translate((0.25, 0, 0))})
+        with self.assertRaisesRegex(ValueError, "seat"):
+            core.xl330_lands({**parts, "U10R": b + c.translate((0, 0.05, 0))})
+        lid = core.box((33, -26, 324.95), (36, -23, 325.12))
+        with self.assertRaisesRegex(ValueError, "obstructs"):
+            core.xl330_lands({**parts, "U09R": a + lid})
+        trim = core.box((34, 21.4, 303), (71, 21.8, 326))
+        with self.assertRaisesRegex(ValueError, "seat"):
+            core.xl330_lands({**parts, "U10R": b + (c - trim)})
+
     def test_binary_stl_round_trip_and_corruption(self):
         obj = core.box((-8, 3, 111), (7, 9, 115))
         blob, row, world = core.make_stl(obj, (90, 0, 0), "TEST")

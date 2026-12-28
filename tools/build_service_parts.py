@@ -388,6 +388,45 @@ def acceptance(parts):
     return rows
 
 
+def xl330_lands(parts):
+    """Check S06 bores and adjacent printed seats only, without inferring thread depth."""
+    rows = {}
+    # Outside face, servo-local X and Y, then inward screw direction in world mm.
+    bases = (
+        ("U09R", (42.34848925, -2.25, 325.1279766), (-1, 0, 0), (0, 1, 0), (0, 0, -1)),
+        ("U10R", (-14.27151075, -2.25, 310.6279766), (0, 0, -1), (0, 1, 0), (1, 0, 0)),
+        ("U10R", (44.72848925, 18.65, 314.5279766), (0, 0, -1), (-1, 0, 0), (0, 1, 0)),
+    )
+    for i, (name, ref, u, v, w) in enumerate(bases):
+        part = parts[name]
+        e, f, axis = np.array(u), np.array(v), np.array(w)
+        for x in (-8, 8):
+            for y in (-22.5, 7.5):
+                tag = f"H{i}_{x}_{y}"
+                base = ref + x * e + y * f
+                gauge = cyl(base - 0.05 * axis, base + 3.05 * axis, 1.0)
+                cut = gauge ^ part
+                if cut.status() != mf.Error.NoError or abs(cut.volume()) > 0.001:
+                    raise ValueError("S06 plate obstructs 2 mm gauge at " + tag)
+                thickness = []
+                for radius in (1.30, 1.95):
+                    for a in np.arange(48) * (math.pi / 24) + 0.03:
+                        at = base + radius * (math.cos(a) * e + math.sin(a) * f)
+                        hits = part.ray_cast(at - 0.1 * axis, at + 3.1 * axis)
+                        z = [float(np.dot(hit.position - at, axis)) for hit in hits]
+                        if len(z) != 2 or abs(z[0]) > 0.005 or abs(z[1] - 3) > 0.005:
+                            raise ValueError("Unexpected S06 plate seat at " + tag)
+                        thickness.append(z[1] - z[0])
+                rows[tag] = {
+                    "part": name,
+                    "samples": len(thickness),
+                    "min_mm": round(min(thickness), 5),
+                    "max_mm": round(max(thickness), 5),
+                    "gauge_overlap_mm3": abs(cut.volume()),
+                }
+    return rows
+
+
 def generate(source, dest):
     if dest.exists():
         raise FileExistsError("Choose a new empty destination name")
@@ -406,6 +445,7 @@ def generate(source, dest):
         "units": "mm",
         "parts": report,
         "probe_overlap_mm3": acceptance(objects),
+        "s06_plate_lands": xl330_lands(objects),
     }
     dest.mkdir(parents=True, exist_ok=False)
     for name, data in exports.items():
@@ -428,5 +468,9 @@ if __name__ == "__main__":
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     print(
-        "Four fit prototypes,", len(checked["probe_overlap_mm3"]), "geometric checks."
+        "Four fit prototypes,",
+        len(checked["probe_overlap_mm3"]),
+        "local probes,",
+        len(checked["s06_plate_lands"]),
+        "XL330 rear seats.",
     )
