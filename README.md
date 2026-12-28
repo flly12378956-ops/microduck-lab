@@ -8,7 +8,7 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 **当前版本能离线演练、采集 IMU、运行接触仿真和视觉任务。没有舵机写入后端，也没有实机连续行走、跟人或避障验收。** 所有公开传感器示例均为合成输入或仿真输出。
 
-[五分钟上手](#五分钟上手) · [仿真实验](sim/README.md) · [Jetson 采集](s6/README.md) · [视觉巡检](vision/README.md) · [记录与复盘](docs/experiments.md) · [AI 协作](docs/AI.md)
+[五分钟上手](#五分钟上手) · [原 37 件装配复核](docs/assembly-v23-4.md) · [仿真实验](sim/README.md) · [Jetson 采集](s6/README.md) · [视觉巡检](vision/README.md) · [记录与复盘](docs/experiments.md) · [AI 协作](docs/AI.md)
 
 ## 五分钟上手
 
