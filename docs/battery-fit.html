@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Microduck B20 ｜ 电池纸样量配</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 18px;background:#eef3f5;color:#193446;font:16px/1.62 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1020px;margin:auto}h1,h2,p{margin:0 0 10px}
+h1{font-size:clamp(24px,4vw,35px);line-height:1.24}h2{font-size:18px}small,.muted{color:#526979}
+.kicker{font-size:12px;color:#06695f;font-weight:750;letter-spacing:.13em;margin:0 0 8px}
+.box{background:white;border:1px solid #d8e3e7;border-radius:15px;padding:22px;margin-top:15px}
+.flex{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+label{flex:1;min-width:110px;font-weight:600}
+input,button{font:inherit;border-radius:8px;padding:.53em .8em;border:1px solid #aec3ce}
+input{display:block;width:100%;max-width:100%;margin-top:4px;color:#193446}
+button{cursor:pointer;background:#edf6f5;color:#005e55;font-weight:600}
+button:disabled{color:#788891;cursor:auto;background:#e4e9ed}
+button:enabled:hover,button[aria-pressed="true"]{color:white;background:#006b61;border-color:#006b61}
+input:focus-visible,button:focus-visible{outline:3px solid #0a8fc5;outline-offset:2px}
+label,.hint{font-size:14px}.hint{margin:12px 0}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto}th,td{text-align:left;font-size:14px;padding:9px 8px;border-bottom:1px solid #e1e9ed}
+th{font-size:13px;background:#f3f7f9}td button{padding:.25em .65em}
+.ok{color:#00685e}.warn{color:#923b1a}.tag{padding:10px 15px;border-left:4px solid #b85d25;background:#fff3df;margin:12px 0}
+#sheet{width:100%;max-width:550px;margin:25px auto;background:white}
+svg{display:block;width:100%;height:auto}#decision{margin-top:12px;font-weight:630}
+@media print{
+ @page{size:A4 portrait;margin:0}
+ html,body{padding:0;margin:0;width:210mm;background:white}
+ main{display:none}#sheet{width:210mm;max-width:none;padding:0;margin:0}
+ #sheet svg{width:210mm;height:296mm}
+}
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">MICRODUCK  /  V23.4  +  R2  /  B20</p>
+<h1>先折一个和电池同样大的纸盒</h1>
+<p class="muted">仅在本地计算，不联网、不保存输入。只检验纸样外形。电芯固定、重心和供电另验。</p>
+<div class="box">
+<h2>1　量电池最外侧，单位 mm</h2>
+<p>取能包住电池、线根、主插头、平衡头和弯线的长方体。给测量误差留量，向上取整。三边在电池上各贴 A、B、C 标记。不要弯折线根来缩小读数。</p>
+<div class="flex" id="dims"></div>
+<p class="hint">还没量好时可打印以下三种参考纸样。示例尺寸仅代表仿真中的盒子。</p>
+<div class="flex">
+<button type="button" data-demo="0">样 A　38 × 76 × 42</button>
+<button type="button" data-demo="1">样 B　35 × 76 × 55</button>
+<button type="button" data-demo="2">样 C　33 × 76 × 66</button>
+<button type="button" id="clear">清空</button>
+</div>
+</div>
+<div class="box">
+<h2>2　找能先试纸盒的方向</h2>
+<p>X 是前后，Y 是左右，Z 是高度。原托盘平底约 42 × 81 mm。假定底面有 1 mm 绝缘衬，向左右居中，靠喙前沿退回 0.5 mm。</p>
+<div id="decision" role="status" aria-live="polite"></div>
+<div class="scroll"><table id="variants" hidden>
+<thead><tr><th>方向</th><th>X × Y × Z</th><th>检查结果</th><th>纸样选择</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<p class="hint">只有三边均不超过同一参考盒才算被覆盖。A、B、C 的仿真最近颈部间隙约 2.54、2.96、2.16 mm。只测了喙侧平推和 N0 从 -8° 到 +8° 的 17 个离散位置。未扣打印变形。按出线方向排除不合适的朝向。</p>
+</div>
+<div class="box">
+<h2>3　按实尺折好，空机断电试放</h2>
+<p id="summary">先输入三边或选一个示例。</p>
+<button id="print" type="button" disabled>打印所选纸样 · A4 纵向</button>
+<p class="hint">打印选“实际大小 / 100%”，关闭页眉页脚，边距设为无。检查 50 mm 校准线。沿外框实线剪、虚线折、用胶带封边，再复量三边。纸盒从喙侧推入，遇阻即停。</p>
+<div class="tag">不满足条件就保留原 B20 暂不上电池。不要压电芯、强弯线、裸露端子或用绑带悬吊。还要测含线重量、固定、插拔、重心及保护回路。</div>
+</div>
+</main>
+<div id="sheet"></div>
+<script>
+"use strict";
+const refs = [[38,76,42],[35,76,55],[33,76,66]];
+const axes = ["A","B","C"];
+const permutations = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+const $ = id => document.getElementById(id);
+function assess(sizes){
+  if(sizes.length!==3 || sizes.some(n=>!Number.isFinite(n)||n<1||n>1000))return [];
+  return permutations.map(perm=>{
+    const dims=perm.map(i=>Math.ceil(sizes[i]*10)/10);
+    const matches=refs.map((r,i)=>dims.every((v,j)=>v<=r[j])?axes[i]:"").filter(Boolean);
+    const valid=matches.length>0;
+    const off=dims[0]>41.5||dims[1]>81;
+    return {name:perm.map(i=>axes[i]).join(" · "),dims,valid,off,
+      reason:valid?"在样 "+matches.join(" / ")+" 内":off?"超出指定平底边界":"未被参考盒覆盖，需重新核算"};
+  }).sort((a,b)=>Number(b.valid)-Number(a.valid)||Number(a.off)-Number(b.off)||a.dims[2]-b.dims[2]);
+}
+function template(dims,demo){
+  const [x,y,z]=dims, w=y+2*x,h=2*x+2*z, a=(210-w)/2, b=a+x,c=b+y,d=c+x;
+  const t=39, r=t+z,s=r+x,u=s+z,v=u+x;
+  // One continuous strip with two end faces. ViewBox units are mm at 100% print.
+  const cut="M"+b+" "+t+" H"+c+" V"+s+" H"+d+" V"+u+" H"+c+" V"+v+" H"+b+" V"+u+" H"+a+" V"+s+" H"+b+" Z";
+  let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 296" role="img" aria-label="纸盒展开图"><g fill="#172f44" font-family="system-ui,Microsoft YaHei,sans-serif">';
+  function txt(xx,yy,f,val){svg+='<text x="'+xx+'" y="'+yy+'" font-size="'+f+'" text-anchor="middle">'+val+'</text>';}
+  txt(105,14,5.2,"Microduck B20   /   "+(demo?"仿真参考盒":"实测外包纸样"));
+  txt(105,22,3.7,"前后 X × 左右 Y × 高 Z　"+dims.join(" × ")+" mm");
+  txt(105,29,3.4,"实线剪开，虚线折起，胶带封边。仅供断电量配。");
+  svg+='<path d="'+cut+'" stroke="#162c43" stroke-width=".3" fill="none"/>';
+  for(const [xx,yy,p,q] of [[b,r,c,r],[b,s,c,s],[b,u,c,u],[b,s,b,u],[c,s,c,u]]){
+    svg+='<line x1="'+xx+'" x2="'+p+'" y1="'+yy+'" y2="'+q+'" stroke="#147474" stroke-dasharray="2,1" stroke-width=".28"/>';
+  }
+  if(y>=18&&z>=8){txt(105,(t+r)/2+1,3.6,"朝尾");txt(105,(s+u)/2+1,3.6,"朝喙");}
+  if(x>=8&&y>=14){txt(105,(r+s)/2+1,3.2,"顶");txt(105,(u+v)/2+1,3.2,"底");}
+  svg+='<path d="M80 259v6m0 -3h50m0 -3v6" stroke="#182e43" fill="none" stroke-width=".35"/>';
+  txt(105,271,3.6,"实测上面两端刻线中心距应为 50 mm");
+  txt(105,279,3.3,"A4 纵向  /  实际大小 100%  /  关闭页眉和页脚");
+  return svg+"</g></svg>";
+}
+const inputs=axes.map(label=>{
+  const field=document.createElement("label");
+  field.append("边 "+label+"（mm）");
+  const input=document.createElement("input");
+  input.type="number";input.min="1";input.max="1000";input.step="any";input.placeholder="未填写";
+  field.append(input);$("dims").append(field);return input;
+});
+let demo=false, results=[];
+function select(index){
+  const item=results[index];
+  document.querySelectorAll("#rows button").forEach((el,j)=>el.setAttribute("aria-pressed",String(index===j)));
+  $("sheet").innerHTML="";
+  $("print").disabled=!(item&&item.valid);
+  if(!item||!item.valid){$("summary").textContent="没有可打印的候选纸样。请先核对带线外形。";return;}
+  $("summary").textContent=(demo?"示例纸样":"已选外包纸样")+"　"+item.name+" → X、Y、Z　"+item.dims.join(" × ")+" mm";
+  $("sheet").innerHTML=template(item.dims,demo);
+}
+function refresh(){
+  results=assess(inputs.map(i=>i.valueAsNumber));
+  $("rows").replaceChildren();
+  $("variants").hidden=!results.length;
+  const n=results.filter(item=>item.valid).length;
+  $("decision").className=n?"ok":"warn";
+  $("decision").textContent=!results.length?"三边均需填写 1 至 1000 的正数，单位 mm。":
+    (demo?"示例数据，不能当成实测。":"向上取至 0.1 mm。")+
+    (n?n+" 个方向可先试纸样，尚未确认电池能安装。":"没有落入参考盒的方向。先不上机。");
+  results.forEach((item,j)=>{
+    const tr=document.createElement("tr");
+    for(const v of [item.name,item.dims.join(" × "),item.reason]){
+      const td=document.createElement("td");td.textContent=v;tr.append(td);
+    }
+    const cell=document.createElement("td"),button=document.createElement("button");
+    button.type="button";button.disabled=!item.valid;button.textContent=item.valid?"选用":"暂缓";
+    button.onclick=()=>select(j);cell.append(button);tr.append(cell);$("rows").append(tr);
+    tr.children[2].className=item.valid?"ok":"warn";
+  });
+  select(n?0:-1);
+}
+inputs.forEach(i=>i.oninput=()=>{demo=false;refresh();});
+document.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>{
+  inputs.forEach((i,j)=>i.value=refs[Number(b.dataset.demo)][j]);demo=true;refresh();
+});
+$("clear").onclick=()=>{inputs.forEach(i=>i.value="");demo=false;refresh();};
+$("print").onclick=()=>{if(!$("print").disabled)window.print();};
+refresh();
+</script>
+</body>
+</html>
