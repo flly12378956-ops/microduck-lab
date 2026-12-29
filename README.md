@@ -10,6 +10,10 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 [五分钟上手](#五分钟上手) · [R2 装配与补件](docs/assembly-r2.md) · [原 37 件复核](docs/assembly-v23-4.md) · [仿真实验](sim/README.md) · [Jetson 采集](s6/README.md) · [视觉巡检](vision/README.md) · [记录与复盘](docs/experiments.md) · [AI 协作](docs/AI.md)
 
+## 已拼装 · 第一次调试
+
+从[20 个周末的操作入口](docs/weekend.md)开始，打开[40 次分步任务卡](docs/sessions.html)查看当天安排。下载项目后，用浏览器打开 [52 页离线图解](docs/after-assembly.html)。从第 1 页核对断能和支撑，翻到第 52 页逐项完成首周末。没有实体急停和防跌保护时保持舵机动力断开，先做[线束练习](docs/d3-lab.html)、[合成指令](docs/intent_lab.md)与[步态对照](docs/field_trial.md)。公开版无需访问任何私人数据即可做这些练习。
+
 ## 五分钟上手
 
 只需 Python 3.10 或更新版本。可以直接在电脑上运行，先不连接任何机器人设备。下载 ZIP 后解压，在含有 `README.md` 和 `microduck_lab` 的目录打开终端。使用 Git 获取项目时执行下面两行。

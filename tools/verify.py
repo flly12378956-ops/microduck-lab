@@ -28,7 +28,11 @@ def execute(args, env, tests, *, seconds=120):
     if result.returncode:
         print(result.stdout[-2800:])
         raise RuntimeError(f"failed ({result.returncode}) {args[0]}")
-    print(result.stdout.strip()[-250:] if args[0] == "-m" and args[1] == "unittest" else "OK")
+    print(
+        result.stdout.strip()[-250:]
+        if args[0] == "-m" and args[1] == "unittest"
+        else "OK"
+    )
     tests.append(str(args[2] if args[0] == "-m" and args[1] == "unittest" else args[0]))
 
 
@@ -78,16 +82,28 @@ def main():
                 raise RuntimeError("failed safety assertions")
         if args.full:
             run("bench/tools/test_read_sts.py")
+            run("bench/tools/test_sts_loopback.py", temp / "sts-pty.json")
             run("bench/tools/test_head_health_pty.py", temp / "loopback.json")
             run("vision/camera_source.py", "--build")
             run("vision/test_camera_source.py")
             run("vision/test_marker.py")
             run("jetson/station_cards.py", "--out", temp / "cards")
             run("jetson/rehearse.py", "--out", temp / "inspection")
-            if not json.loads((temp / "inspection/checks.json").read_text())["all_pass"]:
+            if not json.loads((temp / "inspection/checks.json").read_text())[
+                "all_pass"
+            ]:
                 raise RuntimeError("inspection check failure")
             run("jetson/test_live_path.py", "--out", temp / "watch.json")
-            run("-m", "unittest", "discover", "-s", "sim", "-p", "test_*.py", seconds=220)
+            run(
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "sim",
+                "-p",
+                "test_*.py",
+                seconds=220,
+            )
         if args.timed_s6:
             run("s6/cli_flow_test.py", temp, seconds=180)
             (file,) = temp.glob("S6_DEMO_*.zip")

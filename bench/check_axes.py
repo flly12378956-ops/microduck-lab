@@ -1,6 +1,8 @@
 """Offline consistency checks for Microduck. Never opens hardware. Never approves motion."""
 
-import csv, re, sys
+import csv
+import re
+import sys
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -59,23 +61,40 @@ def check(file):
         if key in axes:
             errors.append(prefix + "位置重复。")
         axes.add(key)
+        # Report duplicate IDs and inconsistent rates even before pairing or calibration.
+        if re.fullmatch(r"[+-]?[0-9]{1,9}", r[4]):
+            ident = int(r[4])
+            if not 0 <= ident <= (253 if bus == "LEG" else 252):
+                errors.append(prefix + "ID 超出范围。")
+            if (bus, ident) in ids:
+                errors.append(prefix + f"与 {ids[bus, ident]} 同总线重号。")
+            ids[bus, ident] = key
+        if re.fullmatch(r"[+-]?[0-9]{1,9}", r[5]):
+            baud = int(r[5])
+            if baud <= 0 or rates.setdefault(bus, baud) != baud:
+                errors.append(prefix + "总线波特率无效或不一致。")
+            if bus == "DXL" and baud not in (
+                9600,
+                57600,
+                115200,
+                1000000,
+                2000000,
+                3000000,
+                4000000,
+            ):
+                errors.append(prefix + "头颈读数工具不支持此波特率，请核实。")
         missing = [
-            HEADER[j] for j in range(4, 14) if not r[j] or r[j] in ("待定", "待测", "未知", "?", "-")
+            HEADER[j]
+            for j in range(4, 14)
+            if not r[j] or r[j] in ("待定", "待测", "未知", "?", "-")
         ]
         if missing:
             errors.append(prefix + "缺 " + "、".join(missing) + "。")
             continue
-        if not all(re.fullmatch(r"[+-]?[0-9]+", v) for v in r[4:11]):
+        if not all(re.fullmatch(r"[+-]?[0-9]{1,9}", v) for v in r[4:11]):
             errors.append(prefix + "ID 到每圈计数都填整数，方向写 1 或 -1。")
             continue
-        ident, baud, q0, sgn, lo, hi, n = map(int, r[4:11])
-        if not 0 <= ident <= (253 if bus == "LEG" else 252):
-            errors.append(prefix + "ID 超出范围。")
-        if (bus, ident) in ids:
-            errors.append(prefix + f"与 {ids[bus, ident]} 同总线重号。")
-        ids[bus, ident] = key
-        if baud <= 0 or rates.setdefault(bus, baud) != baud:
-            errors.append(prefix + "总线波特率无效或不一致。")
+        baud, q0, sgn, lo, hi, n = map(int, r[5:11])
         if bus == "LEG" and baud not in (
             38400,
             57600,
@@ -89,16 +108,21 @@ def check(file):
             errors.append(prefix + "腿部读数工具不支持此波特率，请核实。")
         if sgn not in (-1, 1):
             errors.append(prefix + "方向只能写 1 或 -1。")
-        if n <= 0 or (bus == "DXL" and n != 4096):
+        if n != 4096:
             errors.append(prefix + "每圈计数需核实。")
         if not lo < q0 < hi or hi - lo >= n:
-            errors.append(prefix + "本表只核对单圈且零点两侧有余量的关节，跨圈或端点请单独复核。")
-        if bus == "DXL" and not (0 <= lo <= hi < 4096):
+            errors.append(
+                prefix + "本表只核对单圈且零点两侧有余量的关节，跨圈或端点请单独复核。"
+            )
+        if not (0 <= lo <= hi < 4096):
             errors.append(prefix + "仅支持单圈位置模式 0-4095。")
-        if not r[2] in r[13].upper().replace(" ", "").replace("-", ""):
+        compact = re.sub(r"[- _]", "", r[13].upper())
+        if bus == "LEG" and not compact.startswith("STS3250"):
             errors.append(prefix + "型号与位置不一致。")
-        if bus == "DXL" and not ("M288" if r[2] == "XL330" else "W250") in r[13].upper():
-            errors.append(prefix + "与图册对应的 XL 型号后缀不符。")
+        if bus == "DXL" and compact != (
+            "XL330M288T" if r[2] == "XL330" else "XL430W250T"
+        ):
+            errors.append(prefix + "请核对完整型号，含 TTL 后缀 T。")
     if set(expected) - axes:
         errors.append("缺少 " + ",".join(sorted(set(expected) - axes)))
     return errors

@@ -7,7 +7,7 @@
 在仓库根目录运行。第一次用下面的命令创建个人副本，如果文件已存在就保留旧表。只接通 IMU 的阶段到这里即可。
 
 ```bash
-python -c "from pathlib import Path as P; P('private').mkdir(exist_ok=True); p=P('private/axes.csv'); p.open('xb').write(P('bench/records/axes.csv').read_bytes())"
+python -B tools/weekend.py prep
 python bench/check_axes.py private/axes.csv
 ```
 
@@ -23,6 +23,18 @@ python bench/tools/test_head_health_pty.py runs/dxl-loopback.json
 ```
 
 第二条依赖 Linux 伪终端、pyserial 和 dynamixel-sdk，目标父目录需存在，使用新文件名。`python tools/verify.py --full` 会在临时目录运行这两项。前者检查 STS 读包和校验，后者在虚拟设备上通过真实 SDK 验证 Ping 和 Read。
+
+## 保持完全断能，先按手册演练
+
+Linux 笔记本可在已装依赖的环境运行以下演练。第一个入口用两种协议的伪终端测试通信，只在内存和临时文件中构造设备。后两项分别测试虚拟整轮和资料核对。初次档案返回 1、15 轴资料不全符合预期。
+
+```bash
+python3 -B tools/first_read.py --self-test
+python3 -B tools/weekend.py interlock
+python3 -B tools/weekend.py dossier
+```
+
+[拼装后图解](../docs/after-assembly.html)第 25–36 页列出实验室交接、台架断能测试、独立单机只读、夹具标定和回装后复核。先核对保护、支撑、隔离和端点。没有独立卸载夹具或硬切时不要给舵机供电。只读工具不能阻止意外起动、不能使舵机失能。不能在装有连杆的整机上用单台流程。回装后先重验机械与线束，再使用另行评审的在机只读程序。详见[双点证据](../docs/two_point.md)和[档案一致性](../docs/crosscheck.md)。
 
 ## 已确认设备后才考虑实物读取
 

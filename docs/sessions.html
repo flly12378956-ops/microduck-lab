@@ -1,0 +1,1205 @@
+<!doctype html><html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Microduck R2　｜　20 个周末 · 分次任务卡</title>
+<style>
+:root{--ink:#17384e;--teal:#056659;--soft:#e0f2ee;--blue:#1f5073;--rust:#883309;--sun:#fff1df;--line:#d8e2e6;--grey:#466273}
+*{box-sizing:border-box}html{font:16px/1.68 "Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;background:#f0f5f6;color:var(--ink)}
+body{margin:0 auto;max-width:1230px;padding:16px 24px 30px;overflow-wrap:anywhere}a{color:var(--teal);text-underline-offset:3px}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #afc4cf;background:white;border-radius:7px}
+button,.link,select,input{min-height:40px;cursor:pointer;padding:.34em .8em;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+button,.link{font-weight:600;text-decoration:none;white-space:normal}.link{color:var(--teal);background:var(--soft);border-radius:7px}
+button:hover:enabled,.link:hover{color:white;background:var(--teal)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #216494;outline-offset:2px}
+header,.bar,.flow,.row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.row{justify-content:flex-start}
+header{margin-bottom:12px}.brand{font-size:15px;letter-spacing:.06em;font-weight:750;color:var(--teal)}
+details{font-size:14px;background:#f7fbfc;padding:12px;border-radius:9px;margin:14px 0 4px}
+summary{cursor:pointer;font-weight:650;color:var(--blue)}details .row{margin:8px 0}
+h1,h2,p,h3{margin:0}h1{font-size:26px;letter-spacing:.02em;line-height:1.32;margin-bottom:2px}small,.grey{font-size:14px;color:var(--grey)}
+.banner,.panel,aside{background:white;border:1px solid var(--line);border-radius:14px;padding:18px 22px}
+.banner{margin:0 0 14px}.banner .bar{align-items:start}#totals{font-weight:650;font-size:14px}
+.meter{background:#e0e8eb;width:100%;height:7px;border-radius:4px;display:flex;overflow:hidden;margin-top:10px}
+#covered{background:var(--teal)}#alternate{background:#5188ac}#blocked{background:#db7c36}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;align-items:start}
+aside{padding:14px;position:sticky;top:12px}aside .row{gap:6px}aside .row button{flex:auto}
+#filter{width:100%;margin:9px 0 4px}
+#nav{max-height:calc(100vh - 250px);min-height:250px;overflow:auto;padding:2px 4px;scrollbar-width:thin}
+#nav button{width:100%;text-align:left;padding:8px 9px;border:1px solid transparent;display:block;color:var(--ink);font-size:14px;line-height:1.6;min-height:55px}
+#nav small{font-weight:500;font-size:12px;color:var(--grey);display:block}
+#nav button:hover{background:#ebf5f7}#nav [aria-current=page]{border-color:#9acfc6;background:#e9f6f2;color:#015c52}
+#nav .pending small{color:var(--rust)}#nav .finished small{color:#006659}#nav .practice small{color:#225b87}
+.panel{padding:20px 25px}.date{color:var(--teal);font-size:15px;font-weight:650}.badge{background:#e7f0f6;color:var(--blue);border-radius:5px;padding:3px 11px;font-size:14px;font-weight:650}
+.badge.lab,.badge.jet{background:var(--sun);color:var(--rust)}h2{font-size:27px;line-height:1.4;margin:5px 0 10px}
+.notice{background:#eef4f8;padding:10px 14px;border-left:4px solid #376986;margin:10px 0 14px;font-size:15px;color:#254d69}
+.notice.lab,.notice.jet,.red{background:var(--sun);border-color:#bb4f14;color:var(--rust)}
+#refs{gap:6px}#refs a{background:#e9f3f6;color:#1c506d;min-height:34px;font-size:14px}#refs a:hover{background:#205b7d;color:white}
+h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
+.chunk{display:grid;grid-template-columns:116px auto;padding:11px 0 11px;gap:8px;align-items:start;border-bottom:1px solid var(--line)}
+.chunk span{color:#235b7b;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.8}
+.chunk p{font-size:16px;line-height:1.75}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.duo div{border-radius:9px;padding:12px 15px;font-size:15px;background:#edf4f8}
+.duo div:first-child{background:#e8f5f0;color:#145648}.duo h3{margin-bottom:3px}
+#note{display:block;margin-top:7px;width:100%;font-size:15px;padding:8px;resize:vertical;cursor:text}
+#msg{min-height:25px;margin:4px 0;line-height:1.5;color:var(--teal);font-size:14px}
+#msg.bad{color:var(--rust)}#status{font-weight:600;color:var(--ink);max-width:100%}
+.record{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.strong{background:var(--teal);border:1px solid var(--teal);color:white}
+.end{font-size:14px;color:var(--grey);margin-top:12px}#jump{display:none;width:100%;margin-bottom:6px;max-width:100%}
+@media(max-width:870px){body{padding:12px}.layout{grid-template-columns:1fr;gap:12px}aside{position:static;padding:12px;min-width:0}.panel{min-width:0}#nav,#filter,aside>.grey{display:none}#jump{display:block}.panel,.banner{padding:14px}h2{font-size:23px}.brand{font-size:14px}h1{font-size:22px}}
+@media(max-width:590px){.chunk{grid-template-columns:1fr;gap:0}.chunk span{font-size:14px}.duo{grid-template-columns:1fr}.row,.flow,.bar{gap:7px}button,.link{padding:.34em .55em}h2{font-size:21px}small,.grey{font-size:13px}input{max-width:210px}.date{font-size:14px}.panel{padding:13px}#note{font-size:16px}}
+@page{size:A4;margin:16mm}
+@media print{header,aside,.banner,#nav,#jump,.record,.end,details,.footbuttons,#msg{display:none!important}html{font-size:11pt;background:white}body{max-width:none;padding:0}.layout{display:block}.panel{padding:0;border:0}.chunk p,.chunk span{font-size:11pt}.chunk{grid-template-columns:31mm auto;padding:3mm 0}.duo{display:block}.duo div{margin:2mm 0}.panel:after{content:"本次阶段及记录号  ____________________________________________\A\A首个问题和下次任务  __________________________________________";white-space:pre-line;font-size:11pt}h2{font-size:20pt}*{print-color-adjust:exact}#refs{display:flex}}
+</style></head>
+<body>
+<header><div class="brand">MICRODUCK　 /　R2　　 周末实验</div>
+<div class="row"><a class="link" href="after-assembly.html#p01" target="_blank" rel="noopener">打开手册</a><a class="link" href="d3-lab.html" target="_blank" rel="noopener">线束练习</a><button id="print">打印本次</button></div></header>
+<div class="banner"><div class="bar"><div><h1>20 个周末，40 次任务</h1><p class="grey">每次 3 小时，另留每周 0–2 小时补测。缺条件就做替代练习。</p></div>
+<span id="totals"></span></div><div class="meter"><div id="covered"></div><div id="alternate"></div><div id="blocked"></div></div>
+<details><summary>安排首个周六、导出或恢复学习进度</summary>
+<div class="row"><label for="day">首周六，选填</label><input type="date" min="2025-01-01" max="2098-12-31" id="day"><button id="undate">不排日期</button></div>
+<div class="row"><button id="export">导出任务进度</button><button id="import">恢复任务进度</button><input type="file" id="file" accept=".json" hidden style="display:none"></div>
+<p>只在本机浏览器保存，移动文件或清理缓存前请导出。手册页勾选另行导出。日期仅供安排时间，不会创建提醒。导入会替换本页的任务状态和短记。</p></details>
+</div>
+<div class="layout">
+<aside aria-label="课程导航"><select id="jump" aria-label="跳到任务"></select>
+<div class="row"><button id="resume">首个未记录</button><button id="find">下一次电脑练习</button></div>
+<select id="filter" aria-label="过滤任务"><option value="all">全部 40 次</option><option value="offline">只看电脑或纸面</option><option value="todo">待记录</option><option value="review">做过替代或待复核</option></select>
+<div id="nav"></div><p class="grey">页码按钮会在新标签中打开对应步骤。</p></aside>
+<main class="panel" id="main">
+<div class="flow"><span class="date" id="stamp"></span><span class="badge" id="stage"></span></div>
+<h2 id="title"></h2>
+<div class="notice" id="prereq"></div><div id="refs" class="row"></div>
+<div class="timing" id="timeline"></div><p class="grey">时间单位为分钟，包含休息与记录。单次实验未结束就顺延，严禁为赶时间提前放行。</p>
+<div class="duo"><div><h3>今天留下什么</h3><p id="evidence"></p></div><div><h3>条件没齐时，改做这项</h3><p id="fallback"></p></div></div>
+<p class="notice red" id="safety">当前缺少实体急停和防跌架。保持机载电池、舵机动力断开。现场内容只作准备。任何进度都不能授权上电或运动。</p>
+<div class="record"><div class="bar"><label for="note"><b>证据编号和下次先做的事</b></label>
+<select id="status" aria-label="本次状态"><option value="0">未记录</option><option value="1">已做本次任务</option><option value="2">仅做替代练习</option><option value="3">存在问题待复核</option></select></div>
+<textarea id="note" maxlength="320" rows="2" placeholder="只记简短索引。原始数据留在私人目录，不填写账号或凭据。"></textarea>
+<div role="status" id="msg" aria-live="polite"></div></div>
+<div class="flow footbuttons"><button id="prev">← 上一次</button><button id="next" class="strong">下一次 →</button></div></main></div>
+<p class="end">本地任务表不连接硬件，不处理测量数据。换配置或条件变化时，回到受影响的最早步骤重新检查。</p>
+<noscript>请启用浏览器 JavaScript，或使用 PDF 第 2、3、52 页。</noscript>
+<script type="application/json" id="data">[
+ {
+  "title":"电脑上的第一次停机",
+  "pages":[
+   1,
+   4,
+   48,
+   52
+  ],
+  "category":"隔离",
+  "req":"电脑、独立支撑、纸笔。躯干、头和两腿不能靠电机保持。",
+  "until":[
+   20,
+   50,
+   95,
+   135,
+   180
+  ],
+  "steps":[
+   "把动力、备用电、USB 与主板电源放开。检查机身不会在松手后坠落。",
+   "按第 4 页打开工具目录，核对环境，运行 prep，数 private 里的空表。",
+   "运行 demo，点 tilt/report.html，找首次锁定帧。回到总页，在第二份日志找回放一致。",
+   "运行 desk，分清空表、学习进度和实际证据。导出一次手册进度。",
+   "休息后用第 25 页文字约实验室，把第 50 页留作交接表。记录今天尚缺的东西。"
+  ],
+  "proof":"能指出 10 张空表、倾斜第 300 帧和 REPLAY MATCH。",
+  "alt":"机身不稳时离开夹点，只开离线演示的倾斜回放。把缺的支撑列出来。"
+ },
+ {
+  "title":"给机身建立一张地图",
+  "pages":[
+   5,
+   6,
+   7,
+   8,
+   45,
+   48
+  ],
+  "category":"隔离",
+  "req":"机身已有可靠承托，备手机、纸标签和手电。",
+  "until":[
+   50,
+   110,
+   150,
+   180
+  ],
+  "steps":[
+   "以机器人自身左右为准，拍正、后、左、右四面。逐个在纸上对照 L0–4、R0–4、N0–1、H0–2。",
+   "拍 F00A、F00L、U09R、U10R 的接合位置。看是否有悬空台阶、板件弯曲和线根挤压。",
+   "从喙向颈、再沿两腿看易磨点。看不清就留疑点，不掰关节、不拆盘。",
+   "在 shift.csv 写首个未决问题、对应照片号和下次只做的一项。备份，再做 desk。"
+  ],
+  "proof":"一组四面照，一张 15 位置对照和一条优先问题。",
+  "alt":"只看第 5–8 页示意图，先画空白位置图，不把模型当作实物。"
+ },
+ {
+  "title":"螺钉与线根",
+  "pages":[
+   6,
+   7,
+   8
+  ],
+  "category":"隔离",
+  "req":"备件、原装配记录、卡尺。看不清的孔位不得靠继续拧紧来判断。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "把 S01、S05、S06 三种代号写上纸，按备件与原记录辨别。",
+   "按第 7 页图量可用备件长度。分清穿过塑料的部分和真正有效啮合。",
+   "优先查 3 台 XL330 壳侧的 12 个 S06 接口。核对 U08、U14 已有金属螺母，记录未核定的深度。",
+   "从 U07 外侧沿 D3 到 U09R、U10R，再看两侧 L04/R04。拍每处潜在夹点。",
+   "把裂纹、顶底、间隙疑虑逐条编号。禁止为消除疑虑强行旋紧。"
+  ],
+  "proof":"有 12 个座位的检查状态和留用原件的疑点清单。",
+  "alt":"运行 fit 或看第 6 页虚拟量规结果，说明模型取样为何不能证明螺纹可靠。"
+ },
+ {
+  "title":"学会检查 D3 跨电压连接",
+  "pages":[
+   8,
+   9,
+   26
+  ],
+  "category":"隔离",
+  "req":"先练软件。只有完全独立、两头和分支都隔离、已验无电的裸线才考虑测量。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "画出 N1-B、H0-A、PH0 三端的针脚功能。用配合面和线尾面区分针序。",
+   "打开端点练习页，做完 28 题。对第一个错题说出短接后果。",
+   "请熟悉仪表的人确认独立无电和表笔档位。不能隔离就跳过实测，做右侧替代练习。",
+   "符合第 9 页条件时，分别记录初测和轻弯护套后的 28 对。填真实数据后才用 d3。",
+   "首个不稳、未知针脚或误通都停。对照图纸和实物，记录下一项复核。"
+  ],
+  "proof":"能解释为什么 2 对 2 必须断开。练习与裸线表分开。",
+  "alt":"自由模式反向选端点。找出地的三对、数据一对和低压供电一对，不填实测表。"
+ },
+ {
+  "title":"Jetson 独立启动",
+  "pages":[
+   10,
+   43
+  ],
+  "category":"主板",
+  "req":"只用官方桌面适配器。舵机、稳压器、电池和通信板隔离。电平未核的 IMU 在断电状态整束分离。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "检查板底绝缘、安装柱、线尾和风扇空间。板被顶弯或有短路风险就不供电。",
+   "按第 10 页接显示器和键鼠并独立启动。进入 Ubuntu 桌面。",
+   "将原始干净包通过 U 盘复制到主目录，确认只有一级同名目录。打开终端。",
+   "逐行执行第 10 页命令，记录体系结构、Python 版本和文件名。运行 prep。",
+   "保存笔记。正常关机，确认关机后再隔离电源。"
+  ],
+  "proof":"能在项目根看到 tools、s6 和 README，版本达到要求。",
+  "alt":"在笔记本画出 Jetson 的供电、数据、显示接口。不要把 WSL 体系结构当作 Jetson。"
+ },
+ {
+  "title":"分清两块空通信板",
+  "pages":[
+   11,
+   43
+  ],
+  "category":"主板",
+  "req":"Jetson 独立运行。两板全程无舵机线和动力，跳帽只能断电时调整。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "给两条 USB 数据线和端口贴对应编号。先不插板。",
+   "运行第 11 页的虚拟串口自检。看 PTY_OK 和两路 writes 均为 0，记空板未接时的列表。",
+   "只插微雪空板，用 --list 记录新增端口。按手册逐板替换，单独辨认 U2D2。",
+   "按手册核对两板和实际端口对应，重启或换口后重新辨认。笔记本同时可做 bus。",
+   "记录哪一条 USB 线接哪块板。正常关机后再次完全隔离。"
+  ],
+  "proof":"两块板与两个端口能分别对应。未确认写待查，绝不猜编号。",
+  "alt":"笔记本运行 bus。区分虚拟串口 0 次写入和实机有无端口。"
+ },
+ {
+  "title":"核对姿态板和朝向",
+  "pages":[
+   12,
+   13,
+   43
+  ],
+  "category":"主板",
+  "req":"先全断电。小板已接 3、5 脚也要核电源、地、上拉、板型和正反面。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "拍小板正反面与排针 1 脚标志。确认 J12 物理脚号，不按颜色。",
+   "核对板级 3.3 V 供电与信号上拉、地址和片选。无依据就止于断电。",
+   "在俯视与右视照片标机体前、左、上，写出传感器带符号轴序，不拿重力猜水平轴。",
+   "符合条件时才独立启动计算板，按第 13 页列出候选并单次探测。立即查返回码和身份。",
+   "停止其他读写程序。记录候选、是否空闲和错误。下一次换新探测目录。"
+  ],
+  "proof":"唯一 J12 对应且探测身份 0x47、空闲、返回 0。诊断包不算静置记录。",
+  "alt":"在纸上画电源、地和两根 I²C 信号。向供应商索要原理图和上拉电平依据。"
+ },
+ {
+  "title":"两次静置，带回电脑复核",
+  "pages":[
+   13,
+   14,
+   49
+  ],
+  "category":"主板",
+  "req":"前一场已核身份和电平。重开机后重核候选。机体固定，前和左方向水平，头与腿另托。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "关掉压力程序和其他 I²C 读写。确认桌面无晃动、目录未使用。",
+   "第一轮按第 13 页执行。等待结束，再单独查返回码、恢复状态和样本数。",
+   "第一轮无告警才同姿态采第二轮。保持原 ZIP，按第 14 页复制第 1、2 轮副本。",
+   "在笔记本先做 sensors。认出两次故意拒收，再用 review 看真实记录和比较结果。",
+   "记录两轮样本数、最早警告、轴均值差与温度条件。出现疑点保留原包。"
+  ],
+  "proof":"两份不同的 FIFO 原包与报告。缺一项就不做真实联合复算。",
+  "alt":"只做 sensors，指出为什么模拟数据不能当实测。记录被拒的两条日志。"
+ },
+ {
+  "title":"量一次 Jetson 调度误差",
+  "pages":[
+   15
+  ],
+  "category":"主板",
+  "req":"计算板单独供电，无舵机动力。测试时不跑其他性能任务。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "读第 15 页，写下 10 ms 周期与运行耗时的区别。",
+   "确认 clock01 是新目录，做第一轮 AB 并查返回码。",
+   "同一环境做第二轮 BA，避免只测一种先后。",
+   "分别打开 summary.json，抄 P99、最差间隔、过期与丢槽次数。",
+   "写下这两轮共同的设备状态与差异。标明没有采到总线延迟。"
+  ],
+  "proof":"AB 与 BA 两组记录，能解释醒得晚和做得慢的区别。",
+  "alt":"手算一次晚醒 6 ms、仅执行 0.2 ms 的情况。电脑结果只标电脑。"
+ },
+ {
+  "title":"称质量与估计水平投影",
+  "pages":[
+   16,
+   17,
+   49
+  ],
+  "category":"隔离",
+  "req":"断电。秤量程要覆盖支具和机身。电池未确认或无法固定时仅记录当前配置。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "核 parts.csv，已装件和另称件分开，电池只看标签、尺寸和质量。",
+   "放空托板、软衬、支具后去皮。没有可靠承托则先停。",
+   "每次取下复核回零，再重新放置。共三次，以克记数。符合最终配置才填 mass01.csv 并运行 mass。",
+   "有四路同时测量的平台才做 com。单秤多次移位不能当四个反力。",
+   "注明称量配置、秤步进、三次净读数及临时件。记录质量变更后需要重跑的实验。"
+  ],
+  "proof":"能说明哪些质量已包含、哪些仍在机外。分清投影、重心高度和动态平衡。",
+  "alt":"做第 49 页 trial。对照不同假设质量下的限矩子步，禁止把示例填成实物。"
+ },
+ {
+  "title":"观察一个虚拟关节",
+  "pages":[
+   18,
+   32
+  ],
+  "category":"离线",
+  "req":"不接设备。把课堂例子放在 runs，避开 private 实测目录。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "运行 axis。先写下往返、越界、反向、失联、冻结、暂停六个场景的预期。",
+   "打开 axis/index.html，核对第一个异常帧，区别越界拒绝和反向反馈。",
+   "看 dropout 的第 59–61 帧，核对丢反馈时目标为空，恢复后也未自动恢复。",
+   "看 pause 后的旧请求与 pair/index.html 中 EX01、EX02 的方向。",
+   "选一个不相容的样例，解释回差、误差和跨零中的哪项导致暂停。"
+  ],
+  "proof":"六个首判帧和一个方向失败案例。",
+  "alt":"只读离线演示的虚拟轴与双点示例，不需要串口或机械夹具。"
+ },
+ {
+  "title":"延迟、重放与故障",
+  "pages":[
+   19,
+   35,
+   48
+  ],
+  "category":"离线",
+  "req":"练习不接实物。不要用拔线或晃机器人试验。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "列出一条有效请求应具备的来源、时间、序号和目标条件。",
+   "运行 safe。从 stops.json 和 tasks.json 各挑一例。",
+   "看 timing.csv 的迟到和跳过。对照 timing/summary.json，区分人为注入和真实延迟。",
+   "运行 interlock，找一条总线失联、另一条仍回话的状态。检查下次反馈恢复后仍然锁定。",
+   "写下第一条异常与解除条件。再运行 desk 查看进度。"
+  ],
+  "proof":"能说明硬切、软件停止请求、末段静止为什么需分开测。",
+  "alt":"打开离线故障卡，按恢复流程讲解一例，不用模拟物理急停。"
+ },
+ {
+  "title":"复现第一组四步",
+  "pages":[
+   20,
+   22
+  ],
+  "category":"离线",
+  "req":"笔记本 Linux 实验环境。未安装时先看随包回放。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "写下七项筛查名，先区分足间前后差和身体净位移。",
+   "运行 walk。先检查历史记录是否能重放，再打开 gait.html。",
+   "选择平地、W28 和低摩擦条带各一次，点下一落脚，写左右顺序与时刻。",
+   "从四次落脚算三段间隔，标出未达 20 mm 或超过 700 ms 的记录。",
+   "保存算法、地面、落脚数和失败项。记录未作为传感器输入的仿真真值。"
+  ],
+  "proof":"可独立讲出四步、三个间隔、七项筛查与一次失败。",
+  "alt":"在 12 段回放中任选旧方案和一个修正方案，比较同一地面。"
+ },
+ {
+  "title":"复核滑移与提前收步",
+  "pages":[
+   20,
+   21,
+   22
+  ],
+  "category":"离线",
+  "req":"本次只改一个对照条件，保留基准。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "运行 candidate。打开 compare.html，固定地面。",
+   "先看 nominal 和 trim，记录首次扭转超线或触地不连续的位置。",
+   "比较 candidate 与 protected。数清实际落脚次数与提前收步的区别。",
+   "对照 settle 和更长的定时轨迹，记录末段足底载荷、滑移和限矩，不把两步算成四步。",
+   "写下为什么不把四步对照直接下发，保留失败截图。"
+  ],
+  "proof":"一张同地面不同算法的表，至少一条通过与一条未通过。",
+  "alt":"打开随包 18 段轨迹，用逐帧和落脚跳转找证据。"
+ },
+ {
+  "title":"载荷敏感性",
+  "pages":[
+   21,
+   22,
+   49
+  ],
+  "category":"离线",
+  "req":"接好笔记本自身电源，散热通道畅通。仿真期间不做实时采集。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "先运行 trial，挑平地、W28 和条带各一列，对比合成质量。",
+   "运行 stress。找出 16 组里 nominal 和 trim 各满足几组。",
+   "运行 matrix，查 43 种假设。计算未结束就让它算完，延续到下周。",
+   "仅当具备可信实测记录，才按第 21、49 页分别考虑 load、noise、combine。否则看合成 18 组。",
+   "记录质量假设、是否实测、扰动来源和原模型限制。"
+  ],
+  "proof":"解释合成增重后早停与限矩的差别，不把 26 g 当安全界线。",
+  "alt":"打开联合对照页，点出无残差、A、B 哪些分支变化。"
+ },
+ {
+  "title":"保护有没有来得及",
+  "pages":[
+   22,
+   46,
+   47
+  ],
+  "category":"离线",
+  "req":"计算量大。逐项执行并留存，不把多批结果当独立样本相加。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "先看 holdout 和 inertia 所用质量、地面、偏移和延迟假设。",
+   "运行 holdout 和 inertia，记录开发集与留出集、实际完成四步的比例及限矩次数。",
+   "运行 brake 和 late。比较相差 10 ms 的请求，观察请求后还有多少次落脚。",
+   "分批运行 match 与 veto。核第 46 页的反例和第 47 页 72 个新组合。忙时分周末，不缩短测试。",
+   "写出为何平地只有 2/24 完成四步，也不要把早停当摔倒。"
+  ],
+  "proof":"一个反例和一条有代价的修正。保留全部未完试验。",
+  "alt":"按第 46–47 页读已有对照，列出需要真实传感器补足的三种误差。"
+ },
+ {
+  "title":"无相机也能做巡检",
+  "pages":[
+   23,
+   41
+  ],
+  "category":"离线",
+  "req":"先用程序生成的图片，无需摄像头。GPU 为选做。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "写出工位标记丢失时为何不能报告目标变化。",
+   "运行 vision，看七号与十二号的首次、复查和差异图。",
+   "核 17 条检查和 watch.json 的冻结终态。记录 receiver_terminal 的两个字段。",
+   "运行 target，核 24 帧、6 个反例、两处模拟缺号。备好 A4 纸靶。",
+   "本机素材齐备可另运行 gpu，记录选择比例与 P95。不得当作人群识别准确率或 Jetson 速度。"
+  ],
+  "proof":"一张变化证据图、一例无法判断、一次超时锁定。",
+  "alt":"打开演示台的合成巡检，先作答再展开差异图。"
+ },
+ {
+  "title":"一条指令，一种结果",
+  "pages":[
+   24,
+   42
+  ],
+  "category":"离线",
+  "req":"电脑键盘。只产生任务判断，关节无输出。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "运行 intent。只看五条允许的短语，先预测哪些依赖测距。",
+   "正常做“检查七号”，逐帧找唯一模拟拍照标记。",
+   "试“看向人”后遮挡与重现，再试“检查十二号”换标。",
+   "试“接近七号”缺测距、“停止”和混合句。核对锁定后旧任务没有自动继续。",
+   "做一段三分钟录屏演练。愿意可在独立 Jetson 复现第 24 页离线命令。"
+  ],
+  "proof":"展示成功、拒绝、失联与恢复边界。",
+  "alt":"直接打开演示台中文指令页，照上面五种情景再来一次。"
+ },
+ {
+  "title":"实验室交接准备",
+  "pages":[
+   25,
+   45,
+   50
+  ],
+  "category":"隔离",
+  "req":"无需送电。复印第 45、50 页，收集铭牌和端子照片。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "写下实际已有器件、缺失保护和每处未核事项。",
+   "列出承托、硬切、测量、直流假负载和标定夹具，标明借用与负责人。",
+   "请实验室依据实际主电与备用输入、线束和负载评估。没有资料时不自行选额定值。",
+   "用第 25 页委托文字逐项说明需要返回的端子图、回灌、温升、断能与防再启证据。",
+   "按未知参数整理待问清单。电池实物能否带入先按现场规定。"
+  ],
+  "proof":"交接单仍为空的参数可明确追到负责人。",
+  "alt":"先完成书面需求和设备照片索引，不根据商品图采购保护器件。"
+ },
+ {
+  "title":"画清三条电源路径",
+  "pages":[
+   9,
+   11,
+   26,
+   27
+  ],
+  "category":"隔离",
+  "req":"全断电。当前只画图，不改线和接入电源。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "分别标出朗宇、好盈和计算板电源。补出保险、切断、负载和返回路径。",
+   "按第 26 页在图上追微雪与十台腿机。把通信与动力路径分开标。",
+   "画 U2D2 至颈部、D3、低压头部。高低压正极不能跨接。各支路必须有自己的动力回流。",
+   "加入 USB、主备输入和所有可能回灌的线路。请现场技术人员校对端子始末。",
+   "逐处标红未核部分。没有审核后端子图不做实物供电。"
+  ],
+  "proof":"三条路径图和一个回灌疑点清单。",
+  "alt":"在完全断电的纸面图上圈出所有仍会带电的路径，回第 9 页复习。"
+ },
+ {
+  "title":"分别核两台稳压器",
+  "pages":[
+   25,
+   26,
+   27,
+   50
+  ],
+  "category":"台架",
+  "req":"限现场专业人员。审核端子图、主隔离、过流保护和仪表。全程不接舵机、电池和备用输入。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "先写待测资料。核机身正反面、实际档位、拨杆方向、输入限制。没有本批资料不得选档。",
+   "按第 27 页比对主支路容许范围和好盈低压档。严禁用商品名代替实物测量。",
+   "由现场人员按第 28 页固定绝缘转接头，核台源、限流和无负载测点。",
+   "在批准的空载流程下，逐路测量并记录极性和各末端电压。改线或选档先隔离验零。",
+   "断能、验零、记录仪表与最弱元件。任何未核项原样保留。"
+  ],
+  "proof":"每条支路有铭牌、依据和无载实测。只有候选档位不算测过。",
+  "alt":"用三种舵机的允许范围审图，列出为什么不能把 12 V 作为默认值。"
+ },
+ {
+  "title":"假负载与急停",
+  "pages":[
+   28,
+   29,
+   50
+  ],
+  "category":"台架",
+  "req":"限现场团队。两路分别接核准假负载，执行器隔离。验证锁止、人工重启和独立承托。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "由现场负责人复核仪表能力、人员、危险区及停止条件。",
+   "按批准的阶梯分路和联合加载，不并联输出。追踪远端电压谷、温升、瞬态和回流。",
+   "验证按下时各支路实际失能。切断时间从独立量测取证，不采软件打印时间代替。",
+   "验证仅释放、主电重连、USB 仍通等情况不能自行起动。故障恢复后仍保持禁止。",
+   "确认完全隔离，归档 terminal.csv、波形和第 50 页复印件。"
+  ],
+  "proof":"各路有额定依据、实测数据、断能见证和未决事项。",
+  "alt":"桌面演练按下、释放、重连三种状态，列出每种要量什么。不要拿舵机代替假负载。"
+ },
+ {
+  "title":"只查一台卸载舵机",
+  "pages":[
+   29,
+   30,
+   31
+  ],
+  "category":"台架",
+  "req":"合格硬切、防跌和独立卸载夹具均齐备。仅限受监护的单机，绝不对已安装的整机运行。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "查原位置照片、齿位、线序、垫片和从动侧承托。由专业人员隔离卸载，不能无损脱载就停。",
+   "完全固定机壳。核实只有一台、已知端口和铭牌、标签、波特率及已测末端电压。",
+   "按第 30 页从虚拟自测到交互提示。任何字段不明就退出。独立监护人负责硬切。",
+   "由现场人员按批准流程读取一次。任何异常先切断危险动力，不等待程序。",
+   "隔离验零。保存完整原目录，核对实际读回与人工见证。保持装配标记。"
+  ],
+  "proof":"能说明 READ_ONLY、RECHECK、STOP 各意味着什么，不通过改寄存器消掉告警。",
+  "alt":"在虚拟串口演练里查写入次数，再用 dossier 查看空缺。不接实机。"
+ },
+ {
+  "title":"逐台归档",
+  "pages":[
+   30,
+   31,
+   33
+  ],
+  "category":"台架",
+  "req":"前次独立单机流程合格，每台都重新确认。各轴可分批跨周，不为赶进度拆散整机。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "用先前一台样本的原件比对实际铭牌、型号和电压读回。",
+   "按适用的协议复核状态与偏置原始字段。不要从一次头颈快照推断稳定。",
+   "现场独立流程逐台重复。一台一档，承托、动力和插线条件逐台重新复核。",
+   "查 LEG、DXL 各自内部的重复 ID 和混合波特率。存在矛盾时保持隔离。",
+   "每次变更要重新取证，记录受影响的轴。分清首读原件和选用副本。"
+  ],
+  "proof":"每个已核轴有独立原件与标签。未核轴留空。",
+  "alt":"先从纸面列出 15 个位置和它们所属的总线，未知 ID 不填。"
+ },
+ {
+  "title":"两点方向与回差",
+  "pages":[
+   18,
+   30,
+   32
+  ],
+  "category":"台架",
+  "req":"只适用已核准的单圈、同轴直驱、独立夹具。不可用手强转或硬卡。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "先做 EX01、EX02。确定本轴有符号的正参考，记录外部量具和误差。",
+   "按第 32 页拟定 A1、B1、A2、B2 四份文件编号与独立证据。",
+   "现场团队逐点按第 30 页完整流程。改变位置前断能、隔离、验零。没有合格定位方式就停。",
+   "只把合格实测填入笔记本 two.csv。检查路径、方向、重复误差和计数不确定度。",
+   "运行 two。任何不相容都回到原始记录。夹具读数不直接当整机中位。"
+  ],
+  "proof":"当轴位有两个独立外部角、四次反馈、方向和全程证据。其余未核轴保留空白。",
+  "alt":"复现 12 个合成案例。说明为何结果相容仍不能推断完整机械限位。"
+ },
+ {
+  "title":"两次填轴表",
+  "pages":[
+   32,
+   33,
+   36
+  ],
+  "category":"台架",
+  "req":"首轮只整理已有资料。第二轮等第 36 页回装并重核机械与线路，再按受审在机只读流程取值。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "把首读原始文件夹另存备份。selected 里每轴只放一份完整首读副本。",
+   "填写轴表 E、F、H、K、M、N、O。对照双点方向和本关节实际正参考。",
+   "G、I、J、L 先保留空白。运行 axes 与 dossier，区分缺信息和证据互相矛盾。",
+   "逐条人工追溯轴号、协议、时间、原始字节和证据号。确认不同关节没有复用记录。",
+   "在 shift.csv 留下回装后补录事项。这里不因缺装机字段去临时上电。"
+  ],
+  "proof":"能够区分夹具方向和整机基准，按复核状态分批保留档案。",
+  "alt":"在空白副本执行 dossier，确认是 0/15 相容和 15 缺项。不得用虚构记录补空。"
+ },
+ {
+  "title":"审控制接口",
+  "pages":[
+   18,
+   19,
+   34
+  ],
+  "category":"离线",
+  "req":"电脑演练。需要后端开发者提交证据的部分可以先写验收清单。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "画出 LEG、DXL、IMU 和独立停止链之间的关系。标明谁能请求、谁能禁止。",
+   "列出每轮输入必需的身份、顺序、时间与有效期。标出哪类旧目标必须丢弃。",
+   "用 axis 或 safe 核对一例反向和一例目标失效，说明为何重启不恢复。",
+   "把只读、只计算不发送、受限运动三种版本的证据分开。分别列夹具用和装机用边界。",
+   "检查有无经过现场评审的读写驱动。缺少时标为开发未完成，保留电脑练习。"
+  ],
+  "proof":"一份接口清单和未验证边界。模拟通过不代表已有实机驱动。",
+  "alt":"只看图解和故障卡，手工预测下一轮会被允许还是禁止。"
+ },
+ {
+  "title":"注入合成故障",
+  "pages":[
+   19,
+   34,
+   35
+  ],
+  "category":"离线",
+  "req":"默认只用虚拟场景。硬件在环另需实验室无电机台架与独立记录仪。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "运行 safe 和 interlock。先选择一例无故障基准。",
+   "指定一台腿轴、一台头轴分别检查反馈超时、序号错误、设备失联。",
+   "看另一条总线的行为，再查看急停释放与重启时旧目标有没有恢复。",
+   "有条件时让实验室用通信模拟器和假负载验证第 2 层。禁止在带动力的实物上拔线。",
+   "把电脑证据、台架证据和仍缺的夹具试验分别记录。"
+  ],
+  "proof":"155 个合成用例的结果、一次首因说明、未完成层次的清单。",
+  "alt":"只打开 155 张故障卡练预判。实机时延与停机用时仍留空。"
+ },
+ {
+  "title":"独立单轴受保护试验",
+  "pages":[
+   34,
+   35,
+   36
+  ],
+  "category":"台架",
+  "req":"缺受审驱动、夹具、端点实测、保护、监督或任一临时边界时，只做桌面替代。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "先复核夹具用的影子演练和模拟故障记录。整机其他轴保持独立卸载与断能。",
+   "现场人员核安全范围、转向、上电状态、首条请求和超时。没有限位或失能依据不试。",
+   "仅执行经现场批准的一次独立受限试验。按第 36 页记录起止、停止、方向、回差与电流。",
+   "完成同一轴独立夹具的故障与恢复验收。绝不在带电设备上制造物理短路或拔线。",
+   "切断隔离验零，保存原件。未通过不回装试动，不跳到下一轴。"
+  ],
+  "proof":"一轴一份现场验收报告。15 轴分开，超时即顺延。",
+  "alt":"看 axis 的反向、失联和暂停案例。写明真实轴必须额外核定的量。"
+ },
+ {
+  "title":"回装与悬空检查",
+  "pages":[
+   6,
+   7,
+   8,
+   9,
+   33,
+   36
+  ],
+  "category":"台架",
+  "req":"各独立夹具试验已通过。装机只读和运动分开审核。无后端或现场保护先停。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "断能验零后按装配记录回装，核台阶、S06、舵盘、线根和每处未决项。",
+   "更换件、线束或配电有变化就按第 26–29 页重验。首次给整机供电前也要完成全部复查。",
+   "仅在批准的整机只读条件下补 G、I、J、L。用外部基准，重跑 axes 和 dossier，检查 15 轴。",
+   "开发者重做装机影子运行与故障注入。再获许可才允许单轴悬空检查，其他轴均独立托稳。",
+   "断能复查线尾、间隙与零位标记。新问题回退阻断，逐台顺延。"
+  ],
+  "proof":"能分别出示回装前后记录、零位照片、实测支撑与独立许可。",
+  "alt":"在第 6–9 页逐项圈出回装后要重验的位置。准备一张新批次照片索引。"
+ },
+ {
+  "title":"双脚首次接触",
+  "pages":[
+   36,
+   37,
+   45
+  ],
+  "category":"台架",
+  "req":"悬空试验与装机保护全部签核，具备支架反力和独立影像证据。全程有专业人员监护。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "先断能布场。确认地面干燥一致、没有悬垂外线，双视角与标尺不挡动作。",
+   "现场按第 37 页在受保护条件采悬空基准，记录支撑反力、倾角、端压与反馈。",
+   "只按批准程度接触地面，防跌能力不变。看到漂移、异响或脚垫滑动立即停止。",
+   "对齐影像与反馈时刻。复核头部、足边、支架是否在受力或拉偏。",
+   "恢复承托、隔离验零。记录是支架承重还是有证据支持的双足承重。"
+  ],
+  "proof":"一条悬空基线和一条受支撑接触基线，二者不混写。",
+  "alt":"把第 17 页静态投影与第 37 页实际接触证据逐项比较。指出仍缺的量。"
+ },
+ {
+  "title":"移重后回中",
+  "pages":[
+   37,
+   38,
+   45
+  ],
+  "category":"台架",
+  "req":"只有双脚接触有稳定证据、条件未变时才申请下一项。保持防跌。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "复核首次接触静止基线，确认停止和恢复支撑的方法。",
+   "由现场团队按批准载荷先做一侧小量转移。双脚仍接触。",
+   "回到中线后比较倾角、足垫与支架反力。不能恢复就停止。",
+   "另一侧另行批准，重复相同的记录。不能由一侧成功推断另一侧。",
+   "恢复支撑并断能。记录回中偏差、外线拉力、足垫滑动和第一次异常。"
+  ],
+  "proof":"每个方向有自己的起点、回中和外部支撑证据。",
+  "alt":"看虚拟步态中的左右足底载荷，说明模拟足力为何不是实物证据。"
+ },
+ {
+  "title":"从一次落脚到四步",
+  "pages":[
+   37,
+   38,
+   39
+  ],
+  "category":"台架",
+  "req":"独立防跌、硬切、双侧回中、足力证据、经审查的单段控制和现场审批均完备。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "只选今天已经获准的一级。写明先迈哪只脚、何时终止、失败后躯干如何承接。",
+   "按第 38 页先验移重，再验单脚卸载与重新压回。没有证据不进下一层。",
+   "取得本级批准后才看一次抬落、拖地、线根与回中。每个方向需独立复核。",
+   "两步与四步分不同试验，逐级评审。重点记录请求停止后多出的步数。",
+   "立即恢复支撑，断能后保存原片与日志。未通过仍保留并回退，不自动循环。"
+  ],
+  "proof":"一个明确阶段的完整原片和记录，早停不得写成四步达标。",
+  "alt":"用纸片拍摄右左右左的四次落地，不用真机。下一次只做手算。"
+ },
+ {
+  "title":"把步幅量出来",
+  "pages":[
+   39,
+   45
+  ],
+  "category":"离线",
+  "req":"两片纸、两把毫米尺和固定手机就能练。正式 feet01.csv 只存真实试验。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "对齐两把尺的零点。给两纸片标同一读数点，手机固定，依第 39 页移动纸片。",
+   "先看上一帧离地，再看连续 3 帧接触。用第一帧做落地时刻。",
+   "记录每次新落脚与另一脚在同帧的前后差。四脚印只算三个时间间隔。",
+   "手算第 39 页示例及 701 ms 的反例。标出哪些是误差区间跨线，哪些明确失败。",
+   "只有真实合格原片才按第 39 页填表并运行 steps。纸片手算另存，标记练习。"
+  ],
+  "proof":"一张含单位、时间依据、四个距离和三个间隔的纸片测量单。",
+  "alt":"直接用第 39 页给出的四帧和坐标，复核第四步上界 19.10 mm。"
+ },
+ {
+  "title":"复验供电与配重",
+  "pages":[
+   16,
+   26,
+   27,
+   28,
+   29,
+   40
+  ],
+  "category":"台架",
+  "req":"电池包尚未核定时只做标签与资料核对。带载电源切换属于新配置。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "对照电池标签记化学体系、串数、充放电限制、接头和保护依据。禁止靠猜测接线。",
+   "查尺寸、固定、防挤压、线尾、传感器位置及散热。核充电器与电池相符。",
+   "由现场人员复核机载供电设计及瞬态和保护。通过后仍需重做假负载和断能。",
+   "断电按最终配置重新称量。与旧称量和惯量假设对比，必要时重采静置。",
+   "由短段起重新申请，记录温度、端压、电流、姿态。没有电池证据就保持原台架状态。"
+  ],
+  "proof":"实测配置清单与需要重做的试验范围。不能给出未测的半小时续航结论。",
+  "alt":"把机载计划和台架电源画成两张图，圈出外线可能提供的支撑和偏置。"
+ },
+ {
+  "title":"重复与耐久",
+  "pages":[
+   38,
+   39,
+   40
+  ],
+  "category":"台架",
+  "req":"四步、保护和新配置已验收。无单独批准的连续控制器时不尝试延长。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "固定地面、头姿、线束和电源条件，记录每轮启动前的温度基线。",
+   "如条件允许，分次做三组独立短段，任何一次失败都记录。量请求停止后的移动。",
+   "复核跨段过渡速度、承重脚、支架行程和中间相位的停止支持。不可拼接四步文件。",
+   "有专门的连续控制器和审批才按 8、16、32 步逐级分批。每级不同轮次，不在当日追数量。",
+   "冷却后再比较端压、温升、平均功率与停止距离。越界立即退回。"
+  ],
+  "proof":"一张带重复次数和失败理由的记录，续航按实测功率和可用容量另算。",
+  "alt":"用模型比较定时与保护版本，找一次多走和一次过早停。解释为何不能复制完整轨迹。"
+ },
+ {
+  "title":"认识七号标记",
+  "pages":[
+   23,
+   41
+  ],
+  "category":"离线",
+  "req":"无相机时运行 target。有相机时也只考虑固定镜头和独立主板，机器人动力必须隔离。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "打开 A4 靶纸，确认缩放为实际大小，量印刷标记尺寸。",
+   "执行 target，核对 quality.json 里的合成帧和反例。记下支持的软件版本。",
+   "若设备齐全并已同意采集，仅按第 41 页检查固定 USB 相机、头文件和唯一节点。不得拍无关人员。",
+   "真实采集限现场明确选择的节点。结果是帧质量样本，不能当实体识别率和距离。",
+   "按条件记录光线、距离、曝光与丢帧，缺设备就写合成。"
+  ],
+  "proof":"一张纸靶、一个合成质量报告。真实结果另外明确标记。",
+  "alt":"只看合成标记 的 18 帧命中、6 个反例和序号缺口。"
+ },
+ {
+  "title":"从识别到停止",
+  "pages":[
+   24,
+   41,
+   42
+  ],
+  "category":"离线",
+  "req":"无可靠测距和盲区覆盖时只做屏幕与纸上试验。机器人动力隔离。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "画镜头视野、足尖附近盲区、地面边缘和障碍物的位置。",
+   "用 intent 的缺测距场景核实目标可见时仍禁止接近。",
+   "把延迟、识别距离误差、实际停止位移和必要余量列为独立量。未量的保持空白。",
+   "试丢失、重现、换号、帧冻结、强光和遮挡的纸上决策。确认无法定位时停止，不自动重新跟随。",
+   "列出要把静态识别扩展为跟随所欠的验证，尤其地面落差和动态目标。"
+  ],
+  "proof":"一张覆盖图和至少三个需要拒绝任务的例子。",
+  "alt":"按第 24 页回放三个失败场景，逐帧指出停止时刻与理由。"
+ },
+ {
+  "title":"彩排三分钟展示",
+  "pages":[
+   24,
+   35,
+   42,
+   47
+  ],
+  "category":"离线",
+  "req":"机身只做低位静态展示。提前打开离线页面，不开相机或舵机电源。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "将中文指令页、步态比较和故障卡分开打开。把机身摆稳，不能托稳就只展示屏幕。",
+   "按第 42 页先演检查七号、再演换号，记录每段时长。",
+   "加入遮挡、缺测距和重复指令。展示恢复画面后不会自动继续。",
+   "切换步态回放，比较定时走完与保守收步。指出一个超出能力的功能。",
+   "三分钟计时彩排。准备一份离线截图作为没有 WSL 时的备选，标注模拟来源。"
+  ],
+  "proof":"一份按秒分配的展示稿，至少一条失败证据和一次解释。",
+  "alt":"直接用演示台的网页，使用电脑屏幕展示全流程。"
+ },
+ {
+  "title":"完成展示，留下复现入口",
+  "pages":[
+   42,
+   43,
+   44,
+   45,
+   48
+  ],
+  "category":"离线",
+  "req":"本次目标为可复现的软件演示。受控跟随、接近和绕障须分别通过新的现场验收。",
+  "until":[
+   20,
+   55,
+   105,
+   150,
+   180
+  ],
+  "steps":[
+   "打开主手册 和离线演示台，复核无动力并清掉桌边绊线。",
+   "按 0–180 秒完成一遍，标明哪些是任务判断、哪些是物理仿真、哪些尚缺实测。",
+   "请同伴任选一条拒绝场景，重放并找到第一条不允许继续的证据。",
+   "用 desk 盘点。按第 44 页核对旧 S01–S12，按第 45 页另存原始记录与问题。",
+   "导出本页和主手册的两份学习进度。列第一条现场未决项、负责方和下一次需要的证据。"
+  ],
+  "proof":"一个可复演的三分钟展示，当前版本、限制、复测入口和下一步都有记录。",
+  "alt":"若没有同伴，自选三条命令各重放两次，检查结果能否复现。"
+ }
+]</script><script>
+(()=>{
+"use strict";
+const list=JSON.parse(document.getElementById("data").textContent),$=id=>document.getElementById(id);
+const names=["未记录","已做任务","只做替代","待复核"],classes=["","finished","practice","pending"],phases={"隔离":"全断电 · 只检查","离线":"电脑或纸面","主板":"独立 Jetson · 有前提","台架":"现场专业人员 · 待条件"};
+const version="MD-R2-40-V1",key="MicroduckLocalSessionsR2";
+let s={version,pos:0,first:"",entries:list.map(()=>({state:0,note:""}))},filter="all";
+const pad=i=>String(i).padStart(2,"0"), text=(id,t)=>$(id).textContent=t, choice=(x,v)=>{let a=document.createElement("option");a.value=v;a.textContent=x;return a},say=(v,fail=false)=>{$("msg").className=fail?"bad":"";text("msg",v)};
+function canDate(t){
+ if(t==="")return true;
+ if(!/^(20\d\d)-\d\d-\d\d$/.test(t)||t<"2025-01-01"||t>"2098-12-31")return false;
+ const a=new Date(t+"T00:00:00Z");return Number.isFinite(+a)&&a.toISOString().slice(0,10)===t&&a.getUTCDay()===6
+}
+function stamp(i){
+ let a="第 "+pad(1+Math.floor(i/2))+" 周末　"+(i%2?"周日":"周六");
+ if(s.first){const z=new Date(s.first+"T00:00:00Z");z.setUTCDate(z.getUTCDate()+Math.floor(i/2)*7+i%2);a+="　"+z.toISOString().slice(0,10)}return a
+}
+function parse(v){
+ let a=JSON.parse(v);
+ if(!a||a.version!==version||!Number.isInteger(a.pos)||a.pos<0||a.pos>=list.length||typeof a.first!=="string"||!canDate(a.first)||!Array.isArray(a.entries)||a.entries.length!==list.length||a.entries.some(i=>!i||!Number.isInteger(i.state)||i.state<0||i.state>3||typeof i.note!=="string"||i.note.length>320))throw Error("format");
+ return {version,pos:a.pos,first:a.first,entries:a.entries.map(i=>({state:i.state,note:i.note}))}
+}
+let readFail=false;
+try{const prev=localStorage.getItem(key);if(prev)s=parse(prev)}catch{readFail=true}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(s));say("已保存在此浏览器。换设备前记得导出任务进度。")}
+ catch{say("浏览器无法自动保存。请在顶部导出任务进度。",true)}
+}
+function menu(){
+ let n=[0,0,0,0];s.entries.forEach(x=>n[x.state]++);
+ text("totals","已做 "+n[1]+"　替代 "+n[2]+"　待复核 "+n[3]+"　未记录 "+n[0]);
+ ["covered","alternate","blocked"].forEach((id,i)=>$(id).style.width=n[i+1]*2.5+"%");
+ const nav=$("nav");nav.replaceChildren();$("jump").replaceChildren();
+ list.forEach((row,i)=>{
+   const st=s.entries[i].state;
+   $("jump").append(choice(pad(i+1)+"　"+row.title+" · "+names[st],i));
+   if((filter==="offline"&&row.category!=="离线")||(filter==="review"&&st<2)||(filter==="todo"&&st!==0))return;
+   const e=document.createElement("button"),copy=document.createElement("small");copy.textContent=pad(i+1)+"　"+row.category+"　 /　"+names[st];
+   e.append(copy,document.createTextNode(row.title));if(i===s.pos)e.setAttribute("aria-current","page");
+   e.className=classes[st];e.onclick=()=>jump(i);nav.append(e);
+ });
+ $("jump").value=String(s.pos);if(!nav.childElementCount)nav.textContent="当前筛选没有其他记录。";
+ const el=nav.querySelector("[aria-current]");if(el&&(el.offsetTop-nav.offsetTop < nav.scrollTop||el.offsetTop-nav.offsetTop+el.offsetHeight >nav.scrollTop+nav.clientHeight))nav.scrollTop=el.offsetTop-nav.offsetTop-80;
+}
+function render(){
+ const i=s.pos,t=list[i],entry=s.entries[i];
+ $("day").value=s.first;text("stamp",stamp(i)+"　·　"+pad(i+1)+" / 40");text("stage",phases[t.category]);text("title",t.title);
+ const tone=t.category==="台架"?"lab":t.category==="主板"?"jet":"";
+ $("stage").className="badge "+tone;$("prereq").className="notice "+tone;
+ text("prereq","先确认　"+t.req);
+ const refs=$("refs");refs.replaceChildren();
+ t.pages.forEach(k=>{const link=document.createElement("a");link.className="link";link.textContent="手册 "+pad(k)+" 页 ↗";link.target="_blank";link.rel="noopener";link.href="after-assembly.html#p"+pad(k);refs.append(link)});
+ const box=$("timeline");box.replaceChildren();let begin=0;
+ t.steps.forEach((step,k)=>{const line=document.createElement("div"),tm=document.createElement("span"),what=document.createElement("p");line.className="chunk";tm.textContent=pad(begin)+"–"+pad(t.until[k])+" 分";begin=t.until[k];what.textContent=step;line.append(tm,what);box.append(line)});
+ text("evidence",t.proof);text("fallback",t.alt);$("note").value=entry.note;$("status").value=String(entry.state);$("prev").disabled=i===0;$("next").disabled=i===39;
+ menu()
+}
+function jump(i){
+ if(!Number.isInteger(i)||i<0||i>=40)return;
+ s.pos=i;render();save();if(innerWidth<=870)$("main").scrollIntoView({block:"start"});else scrollTo(0,0)
+}
+$("prev").onclick=()=>jump(s.pos-1);$("next").onclick=()=>jump(s.pos+1);
+$("jump").onchange=e=>jump(+e.target.value);
+$("filter").onchange=e=>{filter=e.target.value;menu()};
+$("resume").onclick=()=>{const i=s.entries.findIndex(x=>x.state===0);if(i<0){say("都已记录，另查“做过替代或待复核”。");return}filter="all";$("filter").value=filter;jump(i)};
+$("find").onclick=()=>{for(let offset=1;offset<=40;offset++){const i=(offset+s.pos)%40;if(list[i].category==="离线"){filter="all";$("filter").value=filter;jump(i);return}}};
+$("note").oninput=e=>{s.entries[s.pos].note=e.target.value;save()};
+$("status").onchange=e=>{s.entries[s.pos].state=Number(e.target.value);menu();save()};
+$("day").onchange=e=>{const v=e.target.value;if(!canDate(v)){e.target.value=s.first;alert("请选择周六，并在 2025 到 2098 年之间。");return}s.first=v;save();render()};
+$("undate").onclick=()=>{s.first="";render();save()};
+$("print").onclick=()=>window.print();
+$("export").onclick=()=>{let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:"application/json"}));a.download="R2_sessions.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)};
+$("import").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{
+ if(f.size>160000)throw Error("limit");const next=parse(await f.text());
+ if(!confirm("导入这份任务进度会替换本页当前进度。继续吗？"))return;s=next;filter="all";$("filter").value=filter;render();save()
+ }catch{say("无法导入。请选本页导出的 R2_sessions.json。已有记录保留。",true);alert("无法导入，已有记录保留。")}};
+render();if(readFail)say("未能读取旧记录，建议先导入已备份的进度。",true);
+})()
+</script></body></html>

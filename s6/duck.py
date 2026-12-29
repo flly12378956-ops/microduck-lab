@@ -30,6 +30,9 @@ import time
 import zipfile
 
 VERSION = "S6.1"
+# Windows can run the offline fixture without defining this Linux I2C errno.
+# Keep an absent errno distinct from integers and from an OSError with no code.
+REMOTE_IO_ERRNO = getattr(errno, "EREMOTEIO", object())
 ID, BANK, PWR = 0x75, 0x76, 0x4E
 GYR, ACC, FC, FC1, TS, IF0, IF1, SR = 0x4F, 0x50, 0x16, 0x5F, 0x54, 0x4C, 0x4D, 0x4B
 COUNT, DATA, LOST, STATUS, DIRECT = 0x2E, 0x30, 0x6C, 0x2D, 0x1D
@@ -276,7 +279,7 @@ def identify(dev, requested=None):
             check(reg(dev, BANK) & 7 == 0, "芯片不在寄存器组 0，可能正在使用。未改动。")
             found.append(a)
         except OSError as ex:
-            if ex.errno not in (errno.ENXIO, errno.EREMOTEIO, errno.EIO):
+            if ex.errno not in (errno.ENXIO, REMOTE_IO_ERRNO, errno.EIO):
                 raise
             details.append("0x%02X 无应答或读出错" % a)
     check(
@@ -820,12 +823,15 @@ def chart(values, color):
     low = min(values)
     high = max(values)
     step = max(1, math.ceil(len(values) / 620))
+
+    def plot_y(value):
+        return 80 - 70 * (value - low) / max(1e-8, high - low)
+
     path = []
     for j in range(0, len(values), step):
         y = values[j : j + step]
         x = j / len(values) * 900
-        f = lambda v: 80 - 70 * (v - low) / max(1e-8, high - low)
-        path.append("M%.1f %.1fV%.1f" % (x, f(max(y)), f(min(y)) + 0.7))
+        path.append("M%.1f %.1fV%.1f" % (x, plot_y(max(y)), plot_y(min(y)) + 0.7))
     return (
         '<svg viewBox="0 0 900 90" role="img" aria-label="分段极值"><path stroke="%s" stroke-width="1.5" fill="none" d="%s"/></svg>'
         % (color, "".join(path))
@@ -1086,7 +1092,7 @@ def error_text(e):
     if isinstance(e, OSError):
         return ("系统错误 %s，%s。" % (e.errno, e.strerror)) + {
             errno.ENXIO: "没有设备应答，请断电检查地址和接线。",
-            errno.EREMOTEIO: "I²C 传输未完成，请断电检查接线。",
+            REMOTE_IO_ERRNO: "I²C 传输未完成，请断电检查接线。",
             errno.EBUSY: "驱动正在使用，不能强制打开设备。",
             errno.ETIMEDOUT: "I²C 事务超时，请先检查总线和接线。",
             errno.ENOENT: "设备节点或目录不存在。",

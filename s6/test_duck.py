@@ -111,7 +111,7 @@ class Sensor:
     def put(self, r, v):
         self.tick()
         if self.addr not in self.addresses:
-            raise OSError(errno.EREMOTEIO, "fake no response")
+            raise OSError(getattr(errno, "EREMOTEIO", errno.ENXIO), "fake no response")
         if r == self.blockwrite:
             self.blockwrite = None
             raise OSError(errno.EIO, "write failed")
@@ -130,7 +130,7 @@ class Sensor:
     def read(self, r, n=1):
         self.tick()
         if self.addr not in self.addresses:
-            raise OSError(errno.EREMOTEIO, "fake no response")
+            raise OSError(getattr(errno, "EREMOTEIO", errno.ENXIO), "fake no response")
         self.clock.sleep((n + 3) * 0.000039)
         if self.n > 980 and self.fault and r == d.DATA:
             f = self.fault

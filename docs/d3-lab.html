@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Microduck · D3 桌面练习</title>
+<style>
+*{box-sizing:border-box}html{background:#e8eff1;font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#14394b}
+body{max-width:940px;margin:0 auto;padding:28px 3% 60px;line-height:1.6}
+h1{font-size:clamp(1.5em,4vw,2em);line-height:1.3;margin:.36em 0}h2{font-size:1.1em;margin:0 0 .7em}
+small,header b{color:#206564;font-size:14px}section,.caution{background:white;border:1px solid #ccdce0;border-radius:13px;padding:18px 21px;margin-top:16px}
+.caution{background:#fff1e5;border-left:5px solid #ad471e;color:#7f3515}
+button{border-radius:7px;background:#fff;color:#12475a;font:inherit;font-weight:600;padding:8px 14px;cursor:pointer;min-height:44px;border:1px solid #abc6cc}
+button:disabled{opacity:.5;cursor:default}button:hover:enabled{background:#def2ef;color:#064a41}
+.rows{display:grid;grid-template-columns:1fr 1fr 1fr;gap:13px}
+.row{border-radius:8px;background:#f2f7f8;padding:12px;display:flex;gap:10px;flex-direction:column}
+.row button{display:flex;gap:6px;justify-content:space-between;align-items:center;text-align:left;padding:9px 12px;font-size:16px}
+.row button span{font-size:14px;font-weight:500}
+.row button[aria-pressed=true]{background:#214f75;color:white;border:2px solid #204664;box-shadow:0 0 0 2px #c7deed;padding:8px 11px}
+.row b{font-size:.96em}
+#state{padding:12px 17px;border-radius:10px;background:#e3f2ef;color:#144e46;font-weight:600;min-height:49px;margin:15px 0}
+#state.error{background:#fff1e5;color:#892f12}
+.actions{display:flex;gap:10px;flex-wrap:wrap}.hot{color:white;background:#006c60;border-color:#006c60}
+#heading{font-size:1.05em;font-weight:650;margin:0 0 .8em}
+.nav{display:flex;gap:9px;flex-wrap:wrap}
+.nav button[aria-pressed=true]{color:white;background:#133d54}
+#progress{font-size:14px;margin:.7em 0;color:#3a6271}
+ul{padding-left:22px;margin:10px 0}li{margin-bottom:.4em}
+#progressbar{height:6px;background:#e4ecef;border-radius:4px;margin-top:12px}#fill{height:100%;border-radius:4px;width:0%;background:#138373}
+@media(max-width:680px){.rows{grid-template-columns:1fr;gap:7px}.row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px}.row b{grid-column:1/-1}.row button{flex-direction:column;font-size:13px;gap:0;padding:6px 3px}.row button span{font-size:12px}.row button[aria-pressed=true]{padding:5px 2px}.row:last-child{grid-template-columns:1fr 1fr}section,.caution{padding:13px}button{font-size:14px;padding:7px 10px}body{padding-top:14px}.actions{gap:6px}#heading{font-size:.95em}}
+</style>
+</head><body>
+<header><b>MICRODUCK R2　/　第 09 页 · 桌面练习</b><h1>拿哪两个端点，应通还是应断？</h1>
+不接设备。图中按功能排列，不能照着左右顺序插线。每组名称与独立 D3 裸线表格对应。</header>
+<div class="caution"><b>先练逻辑，不测带电线路。</b>实物必须先完全隔离所有电源、舵机和分配器，确认无电，并依据实物插头方向核实针号。不能用这页的答案填写实测表。</div>
+<section>
+<div class="nav" aria-label="选择练习方式"><button id="lesson" aria-pressed="true">逐对判断</button><button id="free" aria-pressed="false">自由选两个端点</button></div>
+<div id="progressbar"><div id="fill"></div></div><div id="progress"></div>
+<p id="heading"></p>
+<div class="rows"><div class="row" id="n1"><b>N1-B　颈部侧</b></div><div class="row" id="h0"><b>H0-A　头部侧</b></div><div class="row" id="ph"><b>PH0　低压支路</b></div></div>
+<div id="state" aria-live="polite"></div>
+<div class="actions"><button class="hot" id="on">应该通</button><button class="hot" id="off">应该断</button><button id="next" disabled>下一对</button><button id="again">重来</button></div>
+</section>
+<section><h2>三条最重要的判断</h2>
+<ul><li><b>N1-B/2 与 H0-A/2 必须断开。</b>颈部与低压头部的正极不能直通。普通三芯线跨接会把错误电压送到头部。</li>
+<li><b>1 号地和 3 号数据各自延续。</b>它们互不相通。PH0 的负极与两端地线相通。每路动力正负成对回到分配处，数据地不承担主电流。</li>
+<li><b>H0-A/2 与 PH0/正相通。</b>这条独立低压注入线只通向 H0。编号 2 的正极不是信号线。</li></ul>
+<p>28 对中只有 5 对应通，其余 23 对应断。实物要先记录第一次，再轻弯护套复测。接触不稳或无法辨认时保持断开，交现场人员处理。</p>
+<small>本页不生成实测表、不读取文件，也不测量极性、导线载流或绝缘水平。端口定义见 <a href="https://docs.robotis.com/docs/parts/interface/u2d2/" rel="noreferrer">ROBOTIS</a>。</small>
+</section>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const nodes=[["N1-B/1","地","G"],["N1-B/2","正极隔离","isolated"],["N1-B/3","数据","D"],["H0-A/1","地","G"],["H0-A/2","低压正极","V5"],["H0-A/3","数据","D"],["PH0/负","支路回流","G"],["PH0/正","支路正极","V5"]];
+let pairs=[];for(let a=0;a<7;a++)for(let b=a+1;b<8;b++)pairs.push([a,b]);
+let order=[pairs.findIndex(([i,j])=>i===1&&j===4),pairs.findIndex(([i,j])=>i===0&&j===3),pairs.findIndex(([i,j])=>i===4&&j===7)];
+order.push(...pairs.map((_,i)=>i).filter(i=>!order.includes(i)));
+let mode,index,current,revealed,correct;
+const buttons=nodes.map(([n,txt],i)=>{
+ const button=document.createElement("button");button.type="button";button.id="pin"+i;button.textContent=n;let s=document.createElement("span");s.textContent=txt;button.appendChild(s);
+ $(i<3?"n1":i<6?"h0":"ph").appendChild(button);
+ button.onclick=()=>{
+   if(mode!=="free"){ $("state").textContent="逐对判断时，请先选择下面的“应该通”或“应该断”。要自己选端点，先选自由模式。";return }
+   if(current.includes(i))current=current.filter(k=>k!==i);
+   else current=current.length>=2?[i]:current.concat(i);
+   revealed=false;paint()
+ };
+ return button;
+});
+const why={G:"两个端点都接到地线与回流组。",V5:"这两个端点组成 H0 的独立低压正极。",D:"两端的数据信号直接连通。"};
+function paint(){
+ const lesson=mode==="lesson";
+ ["lesson","free"].forEach(name=>$(name).setAttribute('aria-pressed',String(mode===name)));
+ buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(current.includes(i))));
+ const [i,j]=current.slice().sort((a,b)=>a-b), n=pairs.findIndex(([a,b])=>a===i&&b===j);
+ $("heading").textContent=n>=0?("表格第 "+(n+2)+" 行　"+nodes[i][0]+"　↔　"+nodes[j][0]):"点选两个不同的端点。";
+ $("on").disabled=$("off").disabled=n<0||revealed;
+ $("next").disabled=!lesson||!revealed||index>=27;
+ $("state").className="";
+ $("state").textContent=n>=0?"蓝色是选定的端点。根据功能判断两者应否导通。":"选满两个端点后再判断。";
+ $("fill").style.width=lesson?((index+Number(revealed))*100/28)+"%":"0%";
+ $("progress").textContent=lesson?"第 "+(index+1)+" / 28 题　·　答对 "+correct+" 题　·　先练三组关键端点":"自由练习，点已选端点可取消。";
+}
+function answer(val){
+ if(current.length!==2||revealed)return;
+ const [a,b]=current.map(i=>nodes[i][2]), ok=a===b;
+ revealed=true;correct+=Number(ok===val);paint();
+ $("state").className=ok===val?"":"error";
+ $("state").textContent=(ok===val?"答对了。":"再想一想。")+(ok?"应通。"+why[a]:"应断。"+([a,b].includes("isolated")?"颈部正极已单独绝缘，不能接往其他任何端点。":"属于两个不同连接组。"))+(mode==="lesson"&&index===27?"　练习结束，翻回第 09 页。":"");
+}
+function init(next){
+ mode=next;index=0;current=mode==="lesson"?pairs[order[0]].slice():[];revealed=false;correct=0;paint()
+}
+$("on").onclick=()=>answer(true);$("off").onclick=()=>answer(false);
+$("lesson").onclick=()=>init("lesson");$("free").onclick=()=>init("free");$("again").onclick=()=>init(mode);
+$("next").onclick=()=>{if(index===27||!revealed||mode!=="lesson")return;index++;current=pairs[order[index]].slice();revealed=false;paint()};
+init("lesson")
+})();
+</script>
+</body></html>

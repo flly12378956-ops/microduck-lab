@@ -24,7 +24,9 @@ def extract(path, axes, fixture):
     if (report["source"] == "fixture") != fixture:
         raise ValueError("data origin differs from selected mode")
     if csv_bytes is None or report["mode"] != "fifo" or report["imu"]["blocked"]:
-        raise ValueError("need a complete stationary FIFO trace that passed the time checks")
+        raise ValueError(
+            "need a complete stationary FIFO trace that passed the time checks"
+        )
     g = back.rotate(report["imu"]["gravity_g"], axes)
     if g[2] <= 0.8 or max(abs(g[0]), abs(g[1])) >= 0.25:
         raise ValueError("gravity direction does not agree with selected body axes")
@@ -34,7 +36,10 @@ def extract(path, axes, fixture):
     t = np.asarray([float(r["sample_ms"]) for r in data])
     t -= t[0]
     v = np.asarray(
-        [back.rotate([float(r[c]) for c in ("gx_dps", "gy_dps", "gz_dps")], axes) for r in data]
+        [
+            back.rotate([float(r[c]) for c in ("gx_dps", "gy_dps", "gz_dps")], axes)
+            for r in data
+        ]
     )
     if (
         len(t) < 6001
@@ -75,6 +80,7 @@ def main(argv=None):
     cli.add_argument("--out", type=Path, required=True)
     cli.add_argument("--test-fixture", action="store_true")
     cli.add_argument("--terrain", choices=("level", "strip", "pulse"), default="level")
+    cli.add_argument("--mode", choices=("guarded", "trim"), default="guarded")
     a = cli.parse_args(argv)
     try:
         if a.out.exists():
@@ -85,12 +91,15 @@ def main(argv=None):
         from sim.study import study
 
         baseline = run()
+        info["controller"] = a.mode
+        info["terrain"] = a.terrain
         a.out.mkdir(parents=True, exist_ok=False)
         for key, noise in (("control", None), ("stationary_residual", trace)):
-            res = study(a.terrain, "guarded", a.out / key, baseline, gyro_trace=noise)
+            res = study(a.terrain, a.mode, a.out / key, baseline, gyro_trace=noise)
             info[key] = dict(guard=res["guard"], outcome=res["outcome"])
         (a.out / "summary.json").write_text(
-            json.dumps(info, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf8"
+            json.dumps(info, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+            encoding="utf8",
         )
         print("OFFLINE", info["capture_source"], "复算完成 · 只注入静置角速度残差")
         for key in ("control", "stationary_residual"):
