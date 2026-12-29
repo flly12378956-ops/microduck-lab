@@ -52,7 +52,7 @@ h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
 </style></head>
 <body>
 <header><div class="brand">MICRODUCK　 /　R2　　 周末实验</div>
-<div class="row"><a class="link" href="after-assembly.html#p01" target="_blank" rel="noopener">打开手册</a><a class="link" href="d3-lab.html" target="_blank" rel="noopener">线束练习</a><button id="print">打印本次</button></div></header>
+<div class="row"><a class="link" href="after-assembly.html#p01" target="_blank" rel="noopener">打开手册</a><a class="link" href="d3-lab.html" target="_blank" rel="noopener">线束练习</a><a class="link" href="step-retune.html" target="_blank" rel="noopener">步态复盘</a><button id="print">打印本次</button></div></header>
 <div class="banner"><div class="bar"><div><h1>20 个周末，40 次任务</h1><p class="grey">每次 3 小时，另留每周 0–2 小时补测。缺条件就做替代练习。</p></div>
 <span id="totals"></span></div><div class="meter"><div id="covered"></div><div id="alternate"></div><div id="blocked"></div></div>
 <details><summary>安排首个周六、导出或恢复学习进度</summary>
@@ -256,8 +256,8 @@ h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
    "拍小板正反面与排针 1 脚标志。确认 J12 物理脚号，不按颜色。",
    "核对板级 3.3 V 供电与信号上拉、地址和片选。无依据就止于断电。",
    "在俯视与右视照片标机体前、左、上，写出传感器带符号轴序，不拿重力猜水平轴。",
-   "符合条件时才独立启动计算板，按第 13 页列出候选并单次探测。立即查返回码和身份。",
-   "停止其他读写程序。记录候选、是否空闲和错误。下一次换新探测目录。"
+   "仅在符合第 13 页条件时启动 Jetson 与姿态板。退出其他读写程序，列候选，检查驱动和占用，空闲才单次探测。立即查返回码和身份。",
+   "记录候选、占用检查、返回码和错误。下次探测换新目录。"
   ],
   "proof":"唯一 J12 对应且探测身份 0x47、空闲、返回 0。诊断包不算静置记录。",
   "alt":"在纸上画电源、地和两根 I²C 信号。向供应商索要原理图和上拉电平依据。"
@@ -487,7 +487,7 @@ h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
    "运行 holdout 和 inertia，记录开发集与留出集、实际完成四步的比例及限矩次数。",
    "运行 brake 和 late。比较相差 10 ms 的请求，观察请求后还有多少次落脚。",
    "分批运行 match 与 veto。核第 46 页的反例和第 47 页 72 个新组合。忙时分周末，不缩短测试。",
-   "写出为何平地只有 2/24 完成四步，也不要把早停当摔倒。"
+   "用原七项标准看平地 2/24。再开步态复盘，点对照 24 组，查迟报和各版严格四步数。区分收步和失败。"
   ],
   "proof":"一个反例和一条有代价的修正。保留全部未完试验。",
   "alt":"按第 46–47 页读已有对照，列出需要真实传感器补足的三种误差。"
@@ -721,7 +721,7 @@ h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
    "按第 32 页拟定 A1、B1、A2、B2 四份文件编号与独立证据。",
    "现场团队逐点按第 30 页完整流程。改变位置前断能、隔离、验零。没有合格定位方式就停。",
    "只把合格实测填入笔记本 two.csv。检查路径、方向、重复误差和计数不确定度。",
-   "运行 two。任何不相容都回到原始记录。夹具读数不直接当整机中位。"
+   "运行 two。只完成一轴时 14 轴空白也返回 1，打开 pair/index.html。缺项留空，hold 大于 0 查冲突。夹具读数不直接当整机中位。"
   ],
   "proof":"当轴位有两个独立外部角、四次反馈、方向和全程证据。其余未核轴保留空白。",
   "alt":"复现 12 个合成案例。说明为何结果相容仍不能推断完整机械限位。"
@@ -798,7 +798,7 @@ h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
    "运行 safe 和 interlock。先选择一例无故障基准。",
    "指定一台腿轴、一台头轴分别检查反馈超时、序号错误、设备失联。",
    "看另一条总线的行为，再查看急停释放与重启时旧目标有没有恢复。",
-   "有条件时让实验室用通信模拟器和假负载验证第 2 层。禁止在带动力的实物上拔线。",
+   "在实验室用通信模拟器、假负载和独立记录仪实测第 2 层。未完成只做桌面练习，禁止带动力拔线。",
    "把电脑证据、台架证据和仍缺的夹具试验分别记录。"
   ],
   "proof":"155 个合成用例的结果、一次首因说明、未完成层次的清单。",
@@ -812,7 +812,7 @@ h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
    36
   ],
   "category":"台架",
-  "req":"缺受审驱动、夹具、端点实测、保护、监督或任一临时边界时，只做桌面替代。",
+  "req":"第 35 页前两层须已通过，实测停止时间符合批准预算。缺受审驱动、夹具、端点实测、保护、监督或临时边界，只做桌面替代。",
   "until":[
    20,
    55,
@@ -821,7 +821,7 @@ h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
    180
   ],
   "steps":[
-   "先复核夹具用的影子演练和模拟故障记录。整机其他轴保持独立卸载与断能。",
+   "先复核影子演练与无电机台架故障记录。只有模拟卡片不得试动。其他轴保持独立卸载与断能。",
    "现场人员核安全范围、转向、上电状态、首条请求和超时。没有限位或失能依据不试。",
    "仅执行经现场批准的一次独立受限试验。按第 36 页记录起止、停止、方向、回差与电流。",
    "完成同一轴独立夹具的故障与恢复验收。绝不在带电设备上制造物理短路或拔线。",
@@ -956,7 +956,7 @@ h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
    "对齐两把尺的零点。给两纸片标同一读数点，手机固定，依第 39 页移动纸片。",
    "先看上一帧离地，再看连续 3 帧接触。用第一帧做落地时刻。",
    "记录每次新落脚与另一脚在同帧的前后差。四脚印只算三个时间间隔。",
-   "手算第 39 页示例及 701 ms 的反例。标出哪些是误差区间跨线，哪些明确失败。",
+   "手算第 39 页示例。只把末帧 364 改成 371，末间隔 87 帧等于 725 ms。比较下界 708.66 ms 与 700 ms 限制。",
    "只有真实合格原片才按第 39 页填表并运行 steps。纸片手算另存，标记练习。"
   ],
   "proof":"一张含单位、时间依据、四个距离和三个间隔的纸片测量单。",
@@ -973,7 +973,7 @@ h3{font-size:16px}.timing{margin:12px 0 7px;border-top:1px solid var(--line)}
    40
   ],
   "category":"台架",
-  "req":"电池包尚未核定时只做标签与资料核对。带载电源切换属于新配置。",
+  "req":"电池包尚未核定时只做标签与资料核对。换源前须卸载、关断、隔离、验零，再按新配置重审。禁止带载换电，禁止并接台源和电池。",
   "until":[
    20,
    55,

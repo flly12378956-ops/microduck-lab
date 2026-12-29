@@ -14,6 +14,10 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 从[20 个周末的操作入口](docs/weekend.md)开始，打开[40 次分步任务卡](docs/sessions.html)查看当天安排。下载项目后，用浏览器打开 [52 页离线图解](docs/after-assembly.html)。从第 1 页核对断能和支撑，翻到第 52 页逐项完成首周末。没有实体急停和防跌保护时保持舵机动力断开，先做[线束练习](docs/d3-lab.html)、[合成指令](docs/intent_lab.md)与[步态对照](docs/field_trial.md)。公开版无需访问任何私人数据即可做这些练习。
 
+### 逐步检查落脚和提前收步
+
+下载并解压后，用浏览器打开 [步态复盘](docs/step-retune.html)，先看三种地面，再比较原始 24 组和最后留出的 48 组。 [复算命令和失败记录](docs/step-retune.md)保留了两版中间结果。画面只显示仿真，四次落地、提前收住和迟报单独计数。
+
 ## 五分钟上手
 
 只需 Python 3.10 或更新版本。可以直接在电脑上运行，先不连接任何机器人设备。下载 ZIP 后解压，在含有 `README.md` 和 `microduck_lab` 的目录打开终端。使用 Git 获取项目时执行下面两行。
