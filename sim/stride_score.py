@@ -48,9 +48,14 @@ def reasons(v, n):
     if len(gaps) != max(0, n - 1) or not all(_between(t, 1, 700) for t in gaps):
         result.append("interval")
     joint = v["filled"]
-    if not all(
-        _between(x, 0, 0.5)
-        for x in (v["peak_twist_deg"], v["joined_twist_deg"], joint["twist_deg"])
+    # A sub-microdegree exceedance can print as exactly 0.500000.
+    if (
+        v.get("first_over_ms") is not None
+        or v.get("screen", {}).get("twist_max_half_degree", True) is not True
+        or not all(
+            _between(x, 0, 0.5)
+            for x in (v["peak_twist_deg"], v["joined_twist_deg"], joint["twist_deg"])
+        )
     ):
         result.append("twist")
     if not all(_between(x, 0, 2) for x in (v["peak_slip_mm"], joint["slip_mm"])):

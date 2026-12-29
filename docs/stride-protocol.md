@@ -34,4 +34,18 @@ python -m sim.stride_bank --plan e3 --out runs/bank_e3 --workers 4
 python tools/stride_run.py --policy e3 --bank runs/bank_e3/bank.npz --variant r2 --suite past load --groups 1 --workers 2 --out runs/six
 ```
 
-首次试跑的前 3 条应走完 12 步，后三条应保持原地。完整复算去掉 `--groups 1`，给 `--suite past load blind outside supply`，依次使用 s1、e3、e3_fixed，其中 e3_fixed 配合 E3 库作同轨迹无保护诊断。H 用 `python tools/stride_trial.py --policy h --bank runs/referenceH/shaped.npy --variant r2 --suite past load blind outside supply --workers 4 --out runs/h_r2`。每个目录保存输入、源文件指纹、完整记录和结束标记，缺失结束标记不得报为完整实验。
+首次试跑的前 3 条应走完 12 步，后三条应保持原地。完整复算去掉 `--groups 1`，给 `--suite past load blind outside supply`，依次使用 s1、e3、e3_fixed，其中 e3_fixed 配合 E3 库作同轨迹无保护诊断。每个目录保存输入、源文件指纹、完整记录和结束标记。
+
+## 独立复核
+
+```bash
+python tools/stride_review.py runs/six
+python tools/landing_check.py --suite grid --workers 4 --out runs/referenceH
+python tools/stride_trial.py --policy h --bank runs/referenceH/shaped.npy --variant r2 --suite past load blind outside supply --workers 4 --out runs/h_r2
+python tools/stride_run.py --policy s1 --bank runs/bank_s1/bank.npz --variant r2 --suite past load blind outside supply --workers 4 --out runs/s1_r2
+python tools/stride_review.py runs/s1_r2 --pair runs/h_r2 --out runs/rechecked-s1.json
+```
+
+旧版 H 无起步保持。新版每行输入逐字段配对，比较前检查结束标记、原始行序、数量、源码和摘要值，复算步距、落脚、支撑、力矩、切换时序和尾段条件。只有命令目标相同且环境相同的对比才用来讨论传感器判断改变的影响。比较 H 与 S1 包含轨迹和判断两方面的改动。独立组按 36 个物理参数簇进行 5,000 次有放回抽样，仅表示组内差值的不确定性。试跑的一组不能推断成功概率。
+
+首轮冻结版本 2a56278 留有一个边界问题。足迹读数若比 0.5° 高不到百万分之半度，显示可能仍为 0.500000°。复核器及后续运行还检查原始越线时刻和脚掌标记，发现旧评分不一致时拒绝汇总。没有提高阈值。响应等待从报警开始，算到首次不同的整数目标实际生效。浮点首变可能仅来自舍入。查看 `max_short_wait_ms`、`max_later_steps` 和 `max_later_xy_mm`，分别代表通过收步的最长等待、通过收步或保持后的最大后续落脚数和报警后机身平面相对位移。失败另列。切换过程仍会继续运动，严禁把它用于紧急制动。

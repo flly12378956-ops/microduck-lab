@@ -67,6 +67,24 @@ class ScreenTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.reasons(self.example(), -1)
 
+    def test_raw_crossing_beats_rounded_half_degree(self):
+        for n in [0, 4, 12]:
+            item = self.example(n)
+            with_flag = dict(
+                item, screen={"twist_max_half_degree": False}, first_over_ms=120
+            )
+            self.assertIn("twist", self.scorer.reasons(with_flag, n))
+            self.assertIn("twist", self.scorer.reasons(dict(item, first_over_ms=0), n))
+            self.assertEqual(
+                self.scorer.reasons(
+                    dict(
+                        item, first_over_ms=None, screen={"twist_max_half_degree": True}
+                    ),
+                    n,
+                ),
+                [],
+            )
+
     def test_no_alignment_to_noncausal_telemetry(self):
         f = self.scorer.Fixed
         from sim.stride_plans import reference
