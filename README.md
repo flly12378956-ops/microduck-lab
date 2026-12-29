@@ -18,6 +18,8 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 下载并解压后，用浏览器打开 [步态复盘](docs/step-retune.html)，先看三种地面，再比较原始 24 组和最后留出的 48 组。 [复算命令和失败记录](docs/step-retune.md)保留了两版中间结果。画面只显示仿真，四次落地、提前收住和迟报单独计数。
 
+称完后打开[断电称重与第四步复核](docs/landing.html)。先试演示，再看[新输入和压力组记录](docs/landing.md)。规则冻结后的 81 组平地中，16 组严格完成四步，28 组三步收住，37 组两步收住。较大质量和位置变化中每种地面仍有 14/24 组未达标。
+
 ## 五分钟上手
 
 只需 Python 3.10 或更新版本。可以直接在电脑上运行，先不连接任何机器人设备。下载 ZIP 后解压，在含有 `README.md` 和 `microduck_lab` 的目录打开终端。使用 Git 获取项目时执行下面两行。

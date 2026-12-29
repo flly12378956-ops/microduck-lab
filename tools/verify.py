@@ -84,6 +84,7 @@ def main():
             run("bench/tools/test_read_sts.py")
             run("bench/tools/test_sts_loopback.py", temp / "sts-pty.json")
             run("bench/tools/test_head_health_pty.py", temp / "loopback.json")
+            run("bench/tools/test_commissioning_pty.py")
             run("vision/camera_source.py", "--build")
             run("vision/test_camera_source.py")
             run("vision/test_marker.py")

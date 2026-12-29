@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -130,7 +131,10 @@ def list_ports():
         "serial/by-path/*",
     ):
         for path in Path("/dev").glob(pat):
-            end = path.resolve()
+            try:
+                end = path.resolve()
+            except (OSError, RuntimeError):
+                continue
             if (
                 valid_port_name(str(path))
                 and SERIAL_TTY.fullmatch(str(end))
@@ -138,6 +142,42 @@ def list_ports():
             ):
                 entries[str(path)] = str(end)
     return entries
+
+
+def port_token(port, end):
+    """Catch common access errors without opening a UART. Not device identity."""
+    if not valid_port_name(port) or not SERIAL_TTY.fullmatch(end):
+        raise ValueError("端口格式异常。")
+    try:
+        target = Path(port).resolve(strict=True)
+    except RuntimeError as exc:
+        raise ValueError("端口链接异常。") from exc
+    if str(target) != end:
+        raise ValueError("端口目标改变。")
+    meta = target.stat()
+    if not stat.S_ISCHR(meta.st_mode):
+        raise ValueError("目标不是字符设备。")
+    if not os.access(port, os.R_OK | os.W_OK):
+        raise ValueError("当前账号无读写权限，保持断电，请管理员核对端口权限。")
+    return meta.st_dev, meta.st_ino, meta.st_rdev, meta.st_ctime_ns
+
+
+def show_ports(ports):
+    """Print each path separately. Never use a different alias on failure."""
+    tokens = {}
+    for name, end in sorted(ports.items()):
+        try:
+            tokens[name] = port_token(name, end)
+        except (OSError, ValueError) as exc:
+            print(name, "→", end, "｜暂停。", exc)
+        else:
+            print(name, "→", end, "｜权限初查可用。未打开，仍需核对占用和实物。")
+    return tokens
+
+
+def check_again(port, end, initial):
+    if list_ports().get(port) != end or port_token(port, end) != initial:
+        raise ValueError("USB 端口或节点变化。核对接线和端口后另开一轮。")
 
 
 def validate(axis, model, ident, baud, volts, ports, port):
@@ -392,17 +432,21 @@ def live():
     ):
         raise ValueError("未确认前提，未发送查询。")
     ports = list_ports()
-    for name, end in sorted(ports.items()):
-        print(name, "→", end)
     if not ports:
         raise ValueError("当前没有可识别的 USB 串口，保持断电。")
+    tokens = show_ports(ports)
+    if not tokens:
+        raise ValueError("无权限初查可用的端口。保持断电，核对账号和 USB。")
     port = input("填写本轮已核对的完整 USB 端口：").strip()
+    if port not in tokens:
+        raise ValueError("所选端口未通过权限初查。保持断电。")
     axis = input("位置标签，如轴表第一列：").strip().upper()
     model = input("按铭牌填写 STS3250、XL330-M288 或 XL430-W250：").strip().upper()
     ident = int(input("此前单独确认的 ID，十进制："))
     baud = int(input("此前确认的波特率："))
     volts = float(input("分支末端空载实测电压（V）："))
     kind = validate(axis, model, ident, baud, volts, ports, port)
+    check_again(port, ports[port], tokens[port])
     dst = (
         ROOT
         / "private"
@@ -427,8 +471,7 @@ def live():
         != "READ"
     ):
         raise ValueError("已取消。")
-    if list_ports().get(port) != ports[port]:
-        raise ValueError("USB 列表变化。")
+    check_again(port, ports[port], tokens[port])
     print("保存到", dst, flush=True)
     rc = subprocess.run(
         [*cmd, *read_args(kind, ident, baud, port, dst)], cwd=ROOT, env=env, timeout=10
@@ -500,9 +543,8 @@ def main():
     a = ap.parse_args()
     if a.list:
         ports = list_ports()
-        for k, v in sorted(ports.items()):
-            print(k, "→", v)
-        print(len(set(ports.values())), "个独立串口。只枚举，不打开。")
+        show_ports(ports)
+        print(len(set(ports.values())), "个独立串口。枚举和权限初查均不打开串口。")
         return 0
     if not a.single and not a.self_test:
         print(
