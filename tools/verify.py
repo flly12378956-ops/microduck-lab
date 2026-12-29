@@ -73,6 +73,7 @@ def main():
         if sys.platform.startswith("linux"):
             run("-m", "unittest", "discover", "-s", "s6")
         run("edge/test_tasks.py")
+        run("-m", "unittest", "discover", "-s", "edge", "-p", "test_decision_replay.py")
         run("edge/test_recorder.py")
         run("vision/test_blackbox.py")
         run("vision/test_timing_audit.py")

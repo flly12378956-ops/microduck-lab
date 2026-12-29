@@ -1,4 +1,4 @@
-"""Run offline observation/command regression tests and measured four-step replay."""
+"""Run offline observation/intent tests and replay a prior simulated four-step trace."""
 
 import argparse
 import csv
@@ -6,30 +6,10 @@ import json
 import math
 from pathlib import Path
 
+from decision_replay import PERSON, TAG, frame, replay as replay_decisions
 from task_control import TaskController
 
 HERE = Path(__file__).resolve().parent
-PERSON, TAG = "person:1", "tag:7"
-
-
-def frame(t, target=TAG, **changes):
-    obs = dict(
-        t=t,
-        target_id=target,
-        confidence=0.95,
-        x=0.0,
-        imu_t=t,
-        head_yaw_deg=0.0,
-        tilt_deg=1.0,
-        support="double",
-        gait_state="idle",
-        range_m=0.85,
-        range_error_m=0.025,
-        path_clear=True,
-        clear_t=t,
-        motion_ok=True,
-    )
-    return {**obs, **changes}
 
 
 def acquire(mode="approach_tag", enabled=True):
@@ -203,6 +183,8 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path)
     opts = p.parse_args()
     results = regressions()
+    if not replay_decisions()["all_checks"]:
+        raise AssertionError("Run edge/decision_replay.py to inspect mismatched decisions")
     report = {
         "test_cases": len(results),
         "passed": sum(results.values()),
