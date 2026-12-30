@@ -1,5 +1,7 @@
 # 足底接触仿真与反馈试验
 
+已安装四件 R2 改件时，先读[十二步和数据时序测试](../docs/stream-protocol.md)、[无设备的并行复算](../docs/stride-engine.md)及[机身质量假设](../docs/r2-inertia.md)。下面的初始示例保留历史四步判据。
+
 在仓库根目录操作。建议用 Linux 或 WSL 的 Python 3.12 新建虚拟环境。研究对象是改装后的 V23.4 / F00。
 
 ```bash

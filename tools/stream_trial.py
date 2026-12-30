@@ -1,0 +1,272 @@
+"""Offline-only deterministic replay. Run from the repository root on Linux."""
+
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict
+from functools import lru_cache, partial
+from hashlib import sha256
+import multiprocessing as mp
+from pathlib import Path
+import platform
+import sys
+import time
+import numpy as np
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sim import stride_dispatch as dispatch, stride_stream as stream
+from sim import stride_plans as plans, stride_routes as routes
+from sim import stride_fast as engine, stride_score as score
+from sim import phase_kernel, stride_bank, stride_aug
+from tools import stride_trial as protocol, stride_run
+
+AUGMENT = "facf33c85d7c4e435c2c9222a9f59fc65d97289d80730d3719c6c1062c2b250b"
+POLICIES = dispatch.MODES + ("open",)
+FILES = (
+    "sim/stride_fast.py",
+    "sim/stride_window.c",
+    "sim/stride_routes.py",
+    "sim/stride_aug.py",
+    "sim/stride_dispatch.py",
+    "sim/stride_stream.py",
+    "tools/stream_trial.py",
+)
+
+
+def sources():
+    out = protocol.sources("e3")
+    for name in (*FILES, *stride_run.FILES):
+        out[name] = sha256((protocol.ROOT / name).read_bytes()).hexdigest()
+    return out
+
+
+def select(tags, groups):
+    if (
+        not tags
+        or len(set(tags)) != len(tags)
+        or (groups is not None and (type(groups) is not int or groups < 1))
+    ):
+        raise ValueError("need distinct sets and a positive count")
+    rows = []
+    for tag in tags:
+        part = list(stream.select(tag))
+        if groups is not None and groups * 3 > len(part):
+            raise ValueError("not enough triples")
+        rows.extend(part if groups is None else part[: groups * 3])
+    return rows
+
+
+def manifest(policy, families, groups, workers):
+    if policy not in POLICIES or type(workers) is not int or not 1 <= workers <= 12:
+        raise ValueError("unknown replay")
+    rows = select(families, groups)
+    ids = [stream.identity(r) for r in rows]
+    if len(set(ids)) != len(rows):
+        raise ValueError("duplicate identities")
+    return dict(
+        schema=2,
+        source="offline_gyro_stream",
+        authorizes_motion=False,
+        hardware_output=False,
+        policy=policy,
+        families=families,
+        groups=groups,
+        expected=len(rows),
+        input_sha=sha256(protocol.pack(ids).encode()).hexdigest(),
+        sources=sources(),
+        primary=None if policy == "open" else stride_run.BANK_STAMP["e3"],
+        secondary=AUGMENT if policy == "pair" else None,
+        reference=plans.digest(routes.plan("e3", 12)),
+        workers=workers,
+        python=platform.python_version(),
+        numpy=np.__version__,
+        mujoco=engine.mj.__version__,
+    )
+
+
+@lru_cache(maxsize=1)
+def learn(bank, augment):
+    base = stride_run.learn("e3", bank)
+    other = None
+    if augment is not None:
+        a, code = stride_aug.read(augment, "e3")
+        if code != AUGMENT:
+            raise ValueError("unexpected auxiliary calibration")
+        c, _ = stride_bank.read(bank, routes.plan("e3", 12))
+        other = phase_kernel.train(
+            np.concatenate((c[::2], a[::2])), window=110, ridge=0.27, quadratic=1.0
+        )
+    return base, other, dispatch.entry(base)
+
+
+def arrived(stamp, schedule, limit):
+    if stamp is None:
+        return None
+    if type(stamp) is not int or not 0 <= stamp < 14000 or stamp % 10:
+        raise ValueError("invalid emission")
+    t = int(schedule[stamp // 10])
+    return t if t < limit else None
+
+
+def timing(sw, first, sent, schedule, limit, load):
+    fork, t, n = sw["fork_ms"], sw["trigger_ms"], sw["planned_steps"]
+    changed = arrived(first, schedule, limit)
+    applied = arrived(sent, schedule, limit)
+    errors = []
+    if sw["switched"]:
+        if (
+            t is None
+            or fork is None
+            or t + 20 > fork
+            or first != fork
+            or sent is None
+            or sent != sw["tick_fork_ms"]
+            or applied is None
+            or changed is None
+            or sent < fork
+        ):
+            errors.append("transition")
+    elif t is not None or n != 12 or first is not None or sent is not None:
+        errors.append("unhandled_request")
+    if sw["too_late"] and "unhandled_request" not in errors:
+        errors.append("unhandled_request")
+    if n == 0 and (load is None or not np.isfinite(load) or load <= 1):
+        errors.append("hold_load")
+    return errors, changed, applied
+
+
+def label(n, errors, guarded):
+    if errors:
+        return "failed"
+    if not guarded:
+        return "reference"
+    if n == 0:
+        return "hold"
+    return "complete" if n == 12 else "short"
+
+
+def measure(trial, control, times, guarded):
+    sim = trial.sim
+    sw = control.status()
+    n = sw["planned_steps"]
+    val = score.motion(trial, n)
+    first, sent = plans.first(sim.controls, routes.plan("e3", 12))
+    limit = (
+        sim.stop_time * 1000 if sim.stop_time is not None else len(sim.controls) * 10
+    )
+    load = (
+        score.hold_minimum(sim.loads, arrived(sent, times, limit)) if n == 0 else None
+    )
+    mismatches, raw, applied = timing(sw, first, sent, times, limit, load)
+    t = sw["trigger_ms"]
+    after = move = None
+    if t is not None:
+        after = sum(x["ms"] >= t for x in val["landings"])
+        xy = sim.qpos[t // 10 :, :2]
+        if len(xy):
+            move = float(np.linalg.norm(xy - xy[0], axis=1).max() * 1000.0)
+    exact, slip = trial.audit["landing_exact_mm"], trial.audit["slip_exact_mm"]
+    physical = sorted(
+        set(val["duration_reasons"] + routes.exact_errors(exact, slip, n))
+    )
+    errors = sorted(set(physical + mismatches))
+    kind = label(n, errors, guarded)
+    val.update(
+        switch=sw,
+        requested=12,
+        protected=guarded,
+        landing_exact_mm=exact,
+        slip_exact_mm=slip,
+        after_hold_min_N=load,
+        first_float_goal_ms=first,
+        first_changed_goal_ms=sent,
+        first_float_applied_ms=raw,
+        first_applied_ms=applied,
+        max_post_request_xy_mm=move,
+        later_landings=after,
+        physical_screen=not physical,
+        extended_failures=errors,
+        full_clean=kind == "complete",
+        hold_ok=kind == "hold",
+        branch_ok=kind in ("short", "complete"),
+    )
+    return val, dict(outcome=kind, errors=errors, planned=n, trigger=t, applied=applied)
+
+
+def process(job, *, policy, bank, augment):
+    guarded = policy != "open"
+    values = stream.signals(job)
+    arrivals = stream.delivery(job)
+    if guarded:
+        base, second, prefix = learn(bank, augment)
+        dec = dispatch.Policy(policy, base, values.stats, second=second, prefix=prefix)
+        control = dispatch.Queue(dec, values.channel)
+    else:
+        control = stride_run.Diagnostic("e3")
+    e = engine.rollout(
+        job.run, control, values.even, values.odd, job.variant, arrivals=arrivals
+    )
+    val, summary = measure(e, control, arrivals, guarded)
+    trace = e.extra()
+    trace.update(
+        demand_Nm=e.audit["demand_Nm"],
+        delivery_sha=sha256(arrivals.astype("<i8").tobytes()).hexdigest(),
+        static=asdict(values.stats),
+    )
+    return dict(
+        id=stream.identity(job),
+        job=asdict(job),
+        metrics=val,
+        summary=summary,
+        telemetry=trace,
+        hardware_output=False,
+    )
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--bank", type=Path)
+    p.add_argument("--augment", type=Path)
+    p.add_argument("--out", required=True, type=Path)
+    p.add_argument("--suite", required=True, nargs="+", choices=stream.FAMILIES)
+    p.add_argument(
+        "--groups", type=int, help="first N triples of each set, smoke tests only"
+    )
+    p.add_argument("--workers", type=int, choices=range(1, 13), default=4)
+    p.add_argument("--policy", required=True, choices=POLICIES)
+    a = p.parse_args()
+    if a.out.exists():
+        p.error("choose a new output folder")
+    if (a.policy == "pair") != (a.augment is not None) or (a.policy != "open") != (
+        a.bank is not None
+    ):
+        p.error("use --bank for protected policies and --augment only for pair")
+    rows = select(a.suite, a.groups)
+    meta = manifest(a.policy, a.suite, a.groups, a.workers)
+    engine.build()
+    start = time.perf_counter()
+    if a.bank:
+        base, other, _ = learn(a.bank, a.augment)
+        print(
+            "CPU fits",
+            round(time.perf_counter() - start, 2),
+            base.fitted.residual,
+            "" if other is None else other.residual,
+            flush=True,
+        )
+    fn = partial(process, policy=a.policy, bank=a.bank, augment=a.augment)
+    # Fork only after single-thread CPU fitting. No CUDA context in the process.
+    with (
+        protocol.Log(a.out, meta) as log,
+        ProcessPoolExecutor(a.workers, mp_context=mp.get_context("fork")) as pool,
+    ):
+        for i, record in enumerate(pool.map(fn, rows), 1):
+            log.append(record)
+            if i == 1 or i % 60 == 0 or i == len(rows):
+                print(
+                    f"{i}/{len(rows)}  {time.perf_counter() - start:.1f} s", flush=True
+                )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,344 @@
+"""Offline recheck from manifest, raw values, transitions and receipt schedule."""
+
+import argparse
+from collections import Counter, defaultdict
+from dataclasses import asdict
+from hashlib import sha256
+from pathlib import Path
+import sys
+import numpy as np
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sim import stride_stream as stream, stride_routes as routes
+from sim import stride_stops as stops, stride_score as score, stride_plans as plans
+from tools import (
+    stream_trial as trial,
+    stride_trial as protocol,
+    stride_review as reader,
+)
+
+require = reader.require
+
+
+def chronology(job, policy, v, t):
+    sw = v["switch"]
+    n, alarm = sw["planned_steps"], sw["trigger_ms"]
+    schedule = stream.delivery(job)
+    require(
+        sha256(schedule.astype("<i8").tobytes()).hexdigest() == t["delivery_sha"],
+        "wrong schedule",
+    )
+    require(
+        type(n) is int and type(v["samples"]) is int and 0 < v["samples"] <= 1400,
+        "invalid count",
+    )
+    if policy != "open":
+        require(
+            sw["issued"] == v["samples"]
+            and 0 <= sw["max_sample_age_ms"] <= 10
+            and 1 <= sw["queue_depth"] <= 3,
+            "receiver mismatch",
+        )
+        count = 2 * v["samples"] - int(v["stop_s"] is not None)
+        consumed = count
+        while consumed and job.channel.ready(consumed - 1) > 5 * (count - 1):
+            consumed -= 1
+        require(
+            sw["generated_samples"] == count and sw["consumed_samples"] == consumed,
+            "premature delivery",
+        )
+        require((alarm is None) == (sw["evidence_ms"] is None), "alarm evidence")
+    target = None
+    expected = 12
+    if alarm is not None:
+        require(
+            policy != "open"
+            and type(alarm) is int
+            and alarm % 10 == 0
+            and 0 <= alarm < v["samples"] * 10,
+            "bad alarm",
+        )
+        ev = sw["evidence_ms"]
+        require(
+            type(ev) is int
+            and ev % 5 == 0
+            and 0 <= ev <= alarm
+            and job.channel.ready(ev // 5) <= alarm,
+            "early read",
+        )
+        if sw["reason"] == "streak":
+            require(
+                alarm == (job.channel.ready(ev // 5) + 9) // 10 * 10, "stale choice"
+            )
+        expected, target = (
+            stops.choose("e3", alarm // 10)
+            if policy == "base"
+            else routes.choose("e3", alarm // 10)
+        )
+    require(
+        n == expected
+        and sw["switched"] is (target is not None)
+        and sw["too_late"] is (target is None and alarm is not None),
+        "missed branch",
+    )
+    walk = routes.plan("e3", 12)
+    if target is None:
+        fork = sent = None
+        target = walk
+    else:
+        fork, sent = plans.first(target, walk)
+    require(sw["fork_ms"] == fork and sw["tick_fork_ms"] == sent, "wrong branch")
+    command = target[: v["samples"]]
+    require(plans.digest(command) == t["commands_sha"], "wrong commands")
+    first, whole = plans.first(command, walk)
+    require(
+        v["first_changed_goal_ms"] == whole and v["first_float_goal_ms"] == first,
+        "changed goals",
+    )
+    end = v["samples"] * 10 if v["stop_s"] is None else 1000 * v["stop_s"]
+
+    def when(value):
+        if value is not None:
+            d = int(schedule[value // 10])
+            if d < end:
+                return d
+        return None
+
+    applied = when(whole)
+    require(
+        v["first_float_applied_ms"] == when(first) and v["first_applied_ms"] == applied,
+        "wrong arrival",
+    )
+    errors = []
+    if sw["too_late"]:
+        errors.append("unhandled_request")
+    if sw["switched"] and (
+        first != fork or whole != sent or applied is None or first < alarm + 20
+    ):
+        errors.append("transition")
+    min_load = v["after_hold_min_N"]
+    if n == 0 and (min_load is None or min_load <= 1):
+        errors.append("hold_load")
+    if n != 0:
+        require(min_load is None, "unexpected hold")
+    return errors
+
+
+def describe(job, policy, record):
+    v, t = record["metrics"], record["telemetry"]
+    require(
+        record["id"] == stream.identity(job)
+        and protocol.pack(record["job"]) == protocol.pack(asdict(job))
+        and record["hardware_output"] is False
+        and v["hardware_output"] is False
+        and v["requested"] == 12
+        and v["protected"] is (policy != "open"),
+        "input mismatch",
+    )
+    require(
+        protocol.pack(t["static"]) == protocol.pack(asdict(stream.signals(job).stats)),
+        "calibration mismatch",
+    )
+    steps = v["landings"]
+    dist = v["landing_exact_mm"]
+    times = [x["ms"] for x in steps]
+    require(
+        all(type(k) is int and 0 <= k < 14000 for k in times)
+        and v["sides"] == "".join(x["side"] for x in steps)
+        and v["steps_mm"]
+        == [round(x, 5) for x in dist]
+        == [x["length_mm"] for x in steps]
+        and v["intervals_ms"] == [b - a for a, b in zip(times, times[1:])],
+        "landing mismatch",
+    )
+    raw_slip = v["slip_exact_mm"]
+    require(
+        v["peak_slip_mm"] == (None if raw_slip is None else round(raw_slip, 6)),
+        "slip mismatch",
+    )
+    rest = v["rest_tail"]
+    if rest:
+        quiet = (
+            min(rest["min_load_left_N"], rest["min_load_right_N"]) > 1
+            and rest["max_xy_from_first_mm"] <= 1
+            and rest["peak_com_speed_mm_s"] <= 5
+            and rest["tilt_span_deg"] <= 0.5
+            and rest["yaw_span_deg"] <= 0.5
+        )
+        require(quiet is rest["quiet_diagnostic"], "tail mismatch")
+    sw = v["switch"]
+    alarm = sw["trigger_ms"]
+    n = sw["planned_steps"]
+    require(
+        v["later_landings"]
+        == (None if alarm is None else sum(x >= alarm for x in times)),
+        "landing after trigger",
+    )
+    sat = v["saturation_substeps"]
+    require(
+        type(sat) is int and sat >= 0 and (t["first_sat_ms"] is None) == (sat == 0),
+        "limit mismatch",
+    )
+    errors = chronology(job, policy, v, t)
+    raw = score.reasons(v, n)
+    require(v["duration_reasons"] == raw, "screen mismatch")
+    physical = sorted(set(raw + routes.exact_errors(dist, raw_slip, n)))
+    errors = sorted(set(errors + physical))
+    kind = (
+        "failed"
+        if errors
+        else "reference"
+        if policy == "open"
+        else "hold"
+        if n == 0
+        else "complete"
+        if n == 12
+        else "short"
+    )
+    applied = v["first_applied_ms"]
+    require(
+        v["physical_screen"] is (not physical)
+        and v["extended_failures"] == errors
+        and v["full_clean"] is (kind == "complete")
+        and v["hold_ok"] is (kind == "hold")
+        and v["branch_ok"] is (kind in ("short", "complete"))
+        and record["summary"]
+        == dict(outcome=kind, errors=errors, planned=n, trigger=alarm, applied=applied),
+        "verdict mismatch",
+    )
+    r = job.run
+    return dict(
+        id=record["id"],
+        family=job.family,
+        name=f"{r.name}-{r.row}",
+        condition=job.condition,
+        case=r.case,
+        terrain=r.case["terrain"],
+        variant=job.variant,
+        cluster=r.case.get("cluster"),
+        sat=sat,
+        drive=asdict(r.drive),
+        channel=asdict(job.channel),
+        jitter=job.jitter,
+        outcome=kind,
+        errors=errors,
+        planned=n,
+        physical=not physical,
+        trigger=sw["reason"],
+        req=alarm,
+        late=sw["too_late"],
+        applied=applied,
+        move=v["max_post_request_xy_mm"],
+        after=v["later_landings"],
+        slip=[raw_slip, v["filled"]["slip_mm"]],
+        dist=dist,
+        intervals=v["intervals_ms"],
+        land=times,
+        dx=v["dx_mm"],
+        dy=v["dy_mm"],
+        max_tilt=v["peak_tilt_deg"],
+        mass_g=t["mass_g"],
+        twist=[v["peak_twist_deg"], v["joined_twist_deg"], v["filled"]["twist_deg"]],
+        torque=v["peak_abs_motor_Nm"],
+        demand=max(t["demand_Nm"]),
+        sat_ms=t["first_sat_ms"],
+    )
+
+
+def verified(folder):
+    header, raw = reader.read_log(folder)
+    policy = header["policy"]
+    tags, groups = header["families"], header["groups"]
+    expected = trial.manifest(policy, tags, groups, header["workers"])
+    require(
+        protocol.pack(header) == protocol.pack(expected),
+        "changed environment, source, or manifest",
+    )
+    return header, [
+        describe(job, policy, row)
+        for job, row in zip(trial.select(tags, groups), raw, strict=True)
+    ]
+
+
+def statistics(rows):
+    return dict(
+        reader.statistics(rows),
+        counts_by_length=dict(
+            Counter(r["planned"] for r in rows if r["outcome"] != "failed")
+        ),
+        reactions=dict(Counter(x["trigger"] or "none" for x in rows)),
+    )
+
+
+def paired(before, rows):
+    result = reader.pair(before, rows)
+    counts = Counter(
+        a["outcome"] + "->" + b["outcome"] for a, b in zip(before, rows, strict=True)
+    )
+    result.update(transitions=dict(counts))
+    if all(r["family"] in stream.NEW_SEED for r in rows):
+        cluster = defaultdict(list)
+        for a, b in zip(before, rows, strict=True):
+            cluster[b["cluster"]].append(
+                int(b["outcome"] == "complete") - int(a["outcome"] == "complete")
+            )
+        if len(cluster) > 1 and len(set(map(len, cluster.values()))) == 1:
+            mean = np.asarray([np.mean(x) for x in cluster.values()])
+            rng = np.random.default_rng(163054)
+            sample = mean[rng.integers(len(mean), size=(5000, len(mean)))].mean(axis=1)
+            result.update(
+                clusters=len(cluster), ci95=np.percentile(sample, [2.5, 97.5]).tolist()
+            )
+    return result
+
+
+def report(folder, baseline=None):
+    h, rows = verified(folder)
+    table = {k: statistics(g) for k, g in reader.groups(rows).items()}
+    previous = None
+    if baseline:
+        old, prev = verified(baseline)
+        previous = old["policy"]
+        require(
+            old["input_sha"] == h["input_sha"]
+            and "open" not in (previous, h["policy"]),
+            "unmatched guard",
+        )
+        index = reader.groups(prev)
+        for k, g in reader.groups(rows).items():
+            table[k]["paired"] = paired(index[k], g)
+    return dict(
+        policy=h["policy"],
+        previous=previous,
+        counts=table,
+        groups=h["groups"],
+        source="rechecked_offline_stream",
+        input_sha=h["input_sha"],
+        hardware_output=False,
+        authorizes_motion=False,
+        failures=[r for r in rows if r["outcome"] == "failed"],
+    )
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("path", type=Path)
+    p.add_argument("--pair", type=Path)
+    p.add_argument("--out", type=Path)
+    a = p.parse_args()
+    result = report(a.path, a.pair)
+    if a.out:
+        with a.out.open("x", encoding="utf-8") as f:
+            f.write(protocol.pack(result) + "\n")
+    for k, stats in result["counts"].items():
+        if "/" not in k:
+            print(
+                k,
+                *[f"{j}={stats[j]}" for j in ("total", *reader.OUTCOMES)],
+                stats["errors"],
+            )
+
+
+if __name__ == "__main__":
+    main()
