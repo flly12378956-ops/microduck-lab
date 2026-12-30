@@ -56,9 +56,26 @@ class Forks(unittest.TestCase):
             "35a5e41cf1803d49bc3339930d2cdf995b5a16cf3154de24797ac7301e891df4",
         )
 
+    def test_s41_has_an_independent_six_step_tail(self):
+        r = self.r
+        import numpy as np
+
+        w = r.plan("s41", 12)
+        self.assertEqual(
+            r.plans.digest(w),
+            "df5923c1b8a1246be0e3251126d130b6fb3d8eeda4ec3f2f2a0e313a200d2962",
+        )
+        early = r.plan("s41", 6)
+        np.testing.assert_array_equal(early[:626], w[:626])
+        np.testing.assert_array_equal(early[626:], r.plan("e3", 6)[626:])
+        for n in (8, 10, 11):
+            np.testing.assert_array_equal(r.plan("s41", n)[:703], w[:703])
+        for n in (2, 3):
+            np.testing.assert_array_equal(r.plan("s41", n), r.plan("e3", n))
+
     def test_no_earlier_delivery_promised_after_deadline(self):
         r = self.r
-        for name in ("p16", "e3", "s38", "s40"):
+        for name in r.PROFILES:
             base = r.plan(name, 12)
             expected = [
                 (50, 0, 520, 520),

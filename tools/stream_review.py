@@ -283,6 +283,11 @@ def verified(folder):
     expected = trial.manifest(policy, tags, groups, header["workers"])
     # Match a whole archived source set. Never mix individual file overrides.
     previous = {
+        "5d9d1c63e2ccb04335eb292edb3c4b594c59a945071227aa674f56997c0b6bb1": (
+            "s40",
+            "s40d",
+            "assist",
+        ),  # 8405220
         "3b9f45bdcf49c2659f53da5aaad383a652387c5bf790be2beab4dc26006b28a8": (
             "open",
             "base",

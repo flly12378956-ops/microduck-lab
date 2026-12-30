@@ -554,7 +554,13 @@ def collect(dev, cfg, rows, ticks, meta, clock=CLOCK, live=True):
         if live:
             say("IMU 已启动，丢弃最初 3 秒的数据。请保持桌面和机身静止。")
         meta["discarded_bytes"], prior = warm(dev, cfg.mode, clock)
-        start = clock.now() + 5000000
+        # Do not leave the FIFO undrained while waiting for the first 100 Hz wake.
+        # Both modes retain every packet after the final warm-up read.
+        immediate = cfg.mode == "fifo" and getattr(cfg, "immediate_fifo", False)
+        sample_start = clock.now()
+        start = sample_start + 5000000
+        if immediate:
+            meta.update(fifo_start="immediate", first_tick_deadline_ns=start)
         done = threading.Event()
         errors = []
 
@@ -568,8 +574,12 @@ def collect(dev, cfg, rows, ticks, meta, clock=CLOCK, live=True):
         if live:
             task.start()
         try:
-            clock.sleep(max(0, start - clock.now()) / NSEC)
-            sample(dev, cfg.mode, rows, cfg.seconds, start, clock, live, prior)
+            if not immediate:
+                clock.sleep(max(0, start - clock.now()) / NSEC)
+            sample(
+                dev, cfg.mode, rows, cfg.seconds, sample_start if immediate else start,
+                clock, live, prior,
+            )
             if live:
                 task.join(1.0)
                 check(not task.is_alive() and not errors, "并行定时检测未完成。")
@@ -1117,12 +1127,18 @@ def options(argv=None):
     p.add_argument(
         "--direct", action="store_true", help="仅诊断，改用状态寄存器直读，不生成仿真输入"
     )
+    p.add_argument(
+        "--immediate-fifo", action="store_true",
+        help="预热后立即开始轮询 FIFO，定时线程仍在 5 ms 后首次唤醒",
+    )
     p.add_argument("--mass-g", type=mass, help="手填含电池整机实测质量，单位克，未称重则省略")
     p.add_argument("--out", type=Path, default=Path.cwd(), help="输出目录，默认为当前文件夹")
     p.add_argument(
         "--static", action="store_true", help="明确确认静置、接线、独占和临时配置后免按回车"
     )
     cfg = p.parse_args(argv)
+    if cfg.immediate_fifo and (cfg.list or cfg.probe or cfg.direct or cfg.clock_only):
+        p.error("--immediate-fifo 只用于静置 FIFO 采集。")
     if not 35 <= cfg.seconds <= 60:
         p.error("请设置为 35 至 60 秒。")
     cfg.mode = (

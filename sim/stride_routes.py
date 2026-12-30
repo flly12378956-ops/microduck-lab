@@ -5,7 +5,7 @@ import math
 import numpy as np
 from sim import stride_plans as plans, stride_stops as stops, plant
 
-PROFILES = ("e3", "p16", "s38", "s40")
+PROFILES = ("e3", "p16", "s38", "s40", "s41")
 PATCH = (
     (3, 517, (1, 2, 1)),
     (2, 517, (1, 1, 1)),
@@ -31,6 +31,8 @@ S40 = SHARED + (
     (6, 526, (1, -1)),
     (7, 537, (-1,) * 5),
 )
+S41_PREFIX = S40[:-1] + ((9, 535, (-1, -1)),)
+S41 = S41_PREFIX + ((9, 702, (-1,)),)
 DEADLINES = (
     (50, 0),
     (250, 0),
@@ -43,7 +45,7 @@ DEADLINES = (
 )
 
 
-@lru_cache(maxsize=32, typed=True)
+@lru_cache(maxsize=96, typed=True)
 def plan(profile, n):
     if (
         profile not in PROFILES
@@ -59,16 +61,22 @@ def plan(profile, n):
         y = plan(profile, 12).copy()
         # Four repeated two-step intervals have shifted the last opportunity.
         shift = 4 * 131
-        y[521 + shift :] = plan(profile, 3)[521 : len(y) - shift]
+        y[521 + shift :] = stops.settle(523)[521 : len(y) - shift]
     else:
         y = plans.length(n, "e3").copy()
-        changes = {"p16": PATCH, "s38": S38, "s40": S40, "e3": ()}
+        changes = {
+            "p16": PATCH,
+            "s38": S38,
+            "s40": S40,
+            "e3": (),
+            "s41": S41 if n > 6 else S41_PREFIX,
+        }
         for axis, start, values in changes[profile]:
             y[start : start + len(values), axis] += np.asarray(values) * plant.TICK
     return plans.check(y)
 
 
-@lru_cache(maxsize=20)
+@lru_cache(maxsize=96)
 def _alternative(profile, deadline, count):
     y = plan(profile, 12)
     x = plan(profile, count) if count else plans.hold(y, deadline + 2)
