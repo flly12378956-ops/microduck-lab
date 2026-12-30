@@ -72,14 +72,11 @@ class Policy(ctrl.Guard):
         if i < len(self.early):
             self.early[i] = reading
         estimate = self.predict.step(i, reading)
-        if self.secondary is not None:
-            other = self.secondary.step(i, reading)
+        other = self.secondary.step(i, reading) if self.secondary is not None else None
         if i % 2 or self.trigger is not None:
             return
         k = i // 2
-        # The auxiliary estimate is confined to the periodic walking interval.
-        if self.secondary is not None and 250 <= k < 1019:
-            estimate = (estimate + other) * 0.5
+        estimate = self._combine(k, estimate, other)
         err = reading - estimate
         delta = np.clip(self.previous * self.rho, -0.35, 0.35)
         residual = err - delta
@@ -97,6 +94,14 @@ class Policy(ctrl.Guard):
         if self.count >= ctrl.STREAK and self.pending is None:
             self.pending = k * 10
 
+    def _combine(self, k, estimate, other):
+        if other is not None and 250 <= k < 1019:
+            return (estimate + other) * 0.5
+        return estimate
+
+    def _choice(self, k):
+        return routes.choose("e3", k)
+
     def _trip(self, k, cause):
         if self.mode == "base":
             super()._trip(k, cause)
@@ -104,7 +109,7 @@ class Policy(ctrl.Guard):
         self.trigger = 10 * k
         self.reason = cause
         self.veto = cause == "history"
-        self.planned, new = routes.choose("e3", k)
+        self.planned, new = self._choice(k)
         if new is None:
             self.late = True
             return
@@ -147,6 +152,14 @@ class Policy(ctrl.Guard):
                 self._trip(k, cause)
         return self.selected[k].copy()
 
+    def finish(self):
+        if self.issued != 1400 or self.seen < 2799:
+            raise ValueError("missing last even observation")
+        if self.trigger is None and self.pending is not None:
+            self.trigger, self.evidence = 14000, self.pending
+            self.reason = "streak"
+            self.late = True
+
     def status(self):
         return dict(
             super().status(),
@@ -165,11 +178,13 @@ class Queue:
         self._link = channel
         self._queue = deque()
         self._peak = self._next = 0
+        self._closed = False
 
     def _put(self, i, gyro):
         y = np.asarray(gyro, dtype=float)
         if (
-            i != self._next
+            self._closed
+            or i != self._next
             or y.shape != (3,)
             or not np.isfinite(y).all()
             or len(self._queue) >= 3
@@ -192,6 +207,15 @@ class Queue:
             raise ValueError("invalid tick")
         self._put(2 * k, gyro)
         return self._policy.decide(k)
+
+    def finish(self):
+        """Drain through 14 s for a final audit without emitting any further target."""
+        if self._closed or self._next != 2800:
+            raise ValueError("missing final sample or already closed")
+        while self._queue and self._queue[0][2] <= 14000:
+            self._policy.ingest(*self._queue.popleft())
+        self._closed = True
+        self._policy.finish()
 
     def status(self):
         return dict(

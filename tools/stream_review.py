@@ -24,6 +24,7 @@ require = reader.require
 def chronology(job, policy, v, t):
     sw = v["switch"]
     n, alarm = sw["planned_steps"], sw["trigger_ms"]
+    finish = policy == "assist" and v["stop_s"] is None
     schedule = stream.delivery(job)
     require(
         sha256(schedule.astype("<i8").tobytes()).hexdigest() == t["delivery_sha"],
@@ -42,7 +43,8 @@ def chronology(job, policy, v, t):
         )
         count = 2 * v["samples"] - int(v["stop_s"] is not None)
         consumed = count
-        while consumed and job.channel.ready(consumed - 1) > 5 * (count - 1):
+        horizon = 14000 if finish else 5 * (count - 1)
+        while consumed and job.channel.ready(consumed - 1) > horizon:
             consumed -= 1
         require(
             sw["generated_samples"] == count and sw["consumed_samples"] == consumed,
@@ -56,7 +58,10 @@ def chronology(job, policy, v, t):
             policy != "open"
             and type(alarm) is int
             and alarm % 10 == 0
-            and 0 <= alarm < v["samples"] * 10,
+            and (
+                0 <= alarm < v["samples"] * 10
+                or (alarm == 14000 and finish and sw["reason"] == "streak")
+            ),
             "bad alarm",
         )
         ev = sw["evidence_ms"]
@@ -71,11 +76,34 @@ def chronology(job, policy, v, t):
             require(
                 alarm == (job.channel.ready(ev // 5) + 9) // 10 * 10, "stale choice"
             )
-        expected, target = (
-            stops.choose("e3", alarm // 10)
-            if policy == "base"
-            else routes.choose("e3", alarm // 10)
+        if alarm < 14000:
+            if policy == "assist":
+                from sim import stride_assist as assist
+
+                expected, target = assist.choice(alarm // 10)
+            elif policy == "base":
+                expected, target = stops.choose("e3", alarm // 10)
+            else:
+                expected, target = routes.choose("e3", alarm // 10)
+    if policy == "assist":
+        from sim import stride_assist as assist
+
+        predicted = sw["support_estimate"]
+        if predicted is not None:
+            require(
+                len(predicted) == 2 and all(np.isfinite(predicted)),
+                "support diagnostics",
+            )
+        refused = predicted is not None and any(
+            abs(i) > d for i, d in zip(predicted, assist.BOUNDS, strict=True)
         )
+        require(
+            (sw["reason"] == "support_fit") == refused
+            and (not refused or (alarm == 2500 and sw["evidence_ms"] == 2485)),
+            "support trigger",
+        )
+    rescue = policy == "assist" and alarm is not None and 5220 <= alarm <= 5390
+    require(sw.get("late_recovery", False) is rescue, "recovery flag")
     require(
         n == expected
         and sw["switched"] is (target is not None)
@@ -113,6 +141,8 @@ def chronology(job, policy, v, t):
     errors = []
     if sw["too_late"]:
         errors.append("unhandled_request")
+    if rescue and v["later_landings"]:
+        errors.append("late_landing")
     if sw["switched"] and (
         first != fork or whole != sent or applied is None or first < alarm + 20
     ):
@@ -251,6 +281,15 @@ def verified(folder):
     policy = header["policy"]
     tags, groups = header["families"], header["groups"]
     expected = trial.manifest(policy, tags, groups, header["workers"])
+    # Frozen pre-support archive (76c6043). Verify both exact old source
+    # digests together; an arbitrary mixture of versions is not accepted.
+    if policy in ("open", "base", "bridge", "pair"):
+        previous = {
+            "sim/stride_dispatch.py": "70c0a20a4f028435d239250593208573906a38c8b8a3bf210c2ca981e87044b7",
+            "tools/stream_trial.py": "a930228456e35b13a49a268c7a5559d4912b1d9440724bf1a05bbf575d78af4b",
+        }
+        if all(header["sources"].get(k) == v for k, v in previous.items()):
+            expected["sources"].update(previous)
     require(
         protocol.pack(header) == protocol.pack(expected),
         "changed environment, source, or manifest",

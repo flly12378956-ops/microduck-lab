@@ -89,6 +89,18 @@ class Replay(unittest.TestCase):
         self.assertIn("sim/stride_stream.py", h["sources"])
         self.assertNotEqual(t.manifest("base", ["bench"], 1, 2)["policy"], h["policy"])
 
+    def test_assist_reference_and_dependencies(self):
+        t = self.api
+        h = t.manifest("assist", ["bench"], 1, 3)
+        self.assertIn("sim/stride_assist.py", h["sources"])
+        self.assertEqual(h["secondary"], t.AUGMENT)
+        self.assertEqual(
+            h["reference"], t.manifest("base", ["bench"], 1, 3)["reference"]
+        )
+        self.assertNotIn(
+            "sim/stride_assist.py", t.manifest("base", ["bench"], 1, 3)["sources"]
+        )
+
     @unittest.skipUnless(
         os.environ.get("MICRODUCK_NATIVE_PARITY") == "1", "native opt in"
     )

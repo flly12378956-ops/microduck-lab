@@ -21,7 +21,8 @@ from sim import phase_kernel, stride_bank, stride_aug
 from tools import stride_trial as protocol, stride_run
 
 AUGMENT = "facf33c85d7c4e435c2c9222a9f59fc65d97289d80730d3719c6c1062c2b250b"
-POLICIES = dispatch.MODES + ("open",)
+POLICIES = dispatch.MODES + ("open", "assist")
+DUAL = ("pair", "assist")
 FILES = (
     "sim/stride_fast.py",
     "sim/stride_window.c",
@@ -33,9 +34,10 @@ FILES = (
 )
 
 
-def sources():
+def sources(policy="base"):
     out = protocol.sources("e3")
-    for name in (*FILES, *stride_run.FILES):
+    extra = ("sim/stride_assist.py",) if policy == "assist" else ()
+    for name in (*FILES, *stride_run.FILES, *extra):
         out[name] = sha256((protocol.ROOT / name).read_bytes()).hexdigest()
     return out
 
@@ -73,9 +75,9 @@ def manifest(policy, families, groups, workers):
         groups=groups,
         expected=len(rows),
         input_sha=sha256(protocol.pack(ids).encode()).hexdigest(),
-        sources=sources(),
+        sources=sources(policy),
         primary=None if policy == "open" else stride_run.BANK_STAMP["e3"],
-        secondary=AUGMENT if policy == "pair" else None,
+        secondary=AUGMENT if policy in DUAL else None,
         reference=plans.digest(routes.plan("e3", 12)),
         workers=workers,
         python=platform.python_version(),
@@ -97,6 +99,18 @@ def learn(bank, augment):
             np.concatenate((c[::2], a[::2])), window=110, ridge=0.27, quadratic=1.0
         )
     return base, other, dispatch.entry(base)
+
+
+@lru_cache(maxsize=1)
+def assessor(bank):
+    from sim import stride_assist as assist
+
+    stride_run.learn("e3", bank)
+    c, ids = stride_bank.read(bank, routes.plan("e3", 12))
+    grid = stride_bank.grid()
+    cases = [grid[i - 1].case for i in ids]
+    labels = [(r["delta_g"], r["trunk_shift_mm"][1]) for r in cases]
+    return assist.fit(c[:, : assist.N], labels)
 
 
 def arrived(stamp, schedule, limit):
@@ -162,6 +176,8 @@ def measure(trial, control, times, guarded):
     after = move = None
     if t is not None:
         after = sum(x["ms"] >= t for x in val["landings"])
+        if sw.get("late_recovery") and after:
+            mismatches.append("late_landing")
         xy = sim.qpos[t // 10 :, :2]
         if len(xy):
             move = float(np.linalg.norm(xy - xy[0], axis=1).max() * 1000.0)
@@ -199,13 +215,28 @@ def process(job, *, policy, bank, augment):
     arrivals = stream.delivery(job)
     if guarded:
         base, second, prefix = learn(bank, augment)
-        dec = dispatch.Policy(policy, base, values.stats, second=second, prefix=prefix)
+        if policy == "assist":
+            from sim import stride_assist as assist
+
+            dec = assist.Monitor(
+                base,
+                values.stats,
+                second=second,
+                prefix=prefix,
+                assessor=assessor(bank),
+            )
+        else:
+            dec = dispatch.Policy(
+                policy, base, values.stats, second=second, prefix=prefix
+            )
         control = dispatch.Queue(dec, values.channel)
     else:
         control = stride_run.Diagnostic("e3")
     e = engine.rollout(
         job.run, control, values.even, values.odd, job.variant, arrivals=arrivals
     )
+    if policy == "assist" and e.sim.stop_time is None:
+        control.finish()
     val, summary = measure(e, control, arrivals, guarded)
     trace = e.extra()
     trace.update(
@@ -237,16 +268,18 @@ def main():
     a = p.parse_args()
     if a.out.exists():
         p.error("choose a new output folder")
-    if (a.policy == "pair") != (a.augment is not None) or (a.policy != "open") != (
+    if (a.policy in DUAL) != (a.augment is not None) or (a.policy != "open") != (
         a.bank is not None
     ):
-        p.error("use --bank for protected policies and --augment only for pair")
+        p.error("use --bank for protected policies and --augment for pair or assist")
     rows = select(a.suite, a.groups)
     meta = manifest(a.policy, a.suite, a.groups, a.workers)
     engine.build()
     start = time.perf_counter()
     if a.bank:
         base, other, _ = learn(a.bank, a.augment)
+        if a.policy == "assist":
+            assessor(a.bank)
         print(
             "CPU fits",
             round(time.perf_counter() - start, 2),
