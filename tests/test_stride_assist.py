@@ -94,6 +94,24 @@ class Support(unittest.TestCase):
         self.assertEqual(q.status()["issued"], 1400)
         self.assertEqual(q.status()["consumed_samples"], 2799)
 
+    def test_s40_does_not_use_the_rejected_recovery(self):
+        d = self.m.S40(
+            self.lib,
+            self.s.Stationary((0.0,) * 3, 0.3, 0.0, 1),
+            second=None,
+            assessor=self.tiny_fit(),
+        )
+        for i in range(2 * 540 + 1):
+            d.ingest(i, [3 if i % 2 == 0 and i >= 2 * 530 else 0, 0, 0], 5 * i)
+            if i % 2 == 0:
+                d.decide(i // 2)
+        s = d.status()
+        self.assertEqual((s["planned_steps"], s["trigger_ms"]), (6, 5340))
+        self.assertFalse(s["late_recovery"])
+        self.np.testing.assert_array_equal(d.selected, self.m.routes.plan("s40", 6))
+        self.np.testing.assert_array_equal(d.walk, self.m.routes.plan("s40", 12))
+        self.assertEqual(s["fork_ms"], 6260)
+
     def test_inference_does_not_look_ahead(self):
         g = self.g()
         self.assertIsNone(g.status()["support_estimate"])

@@ -24,7 +24,7 @@ require = reader.require
 def chronology(job, policy, v, t):
     sw = v["switch"]
     n, alarm = sw["planned_steps"], sw["trigger_ms"]
-    finish = policy == "assist" and v["stop_s"] is None
+    finish = policy in trial.SUPPORT and v["stop_s"] is None
     schedule = stream.delivery(job)
     require(
         sha256(schedule.astype("<i8").tobytes()).hexdigest() == t["delivery_sha"],
@@ -34,7 +34,7 @@ def chronology(job, policy, v, t):
         type(n) is int and type(v["samples"]) is int and 0 < v["samples"] <= 1400,
         "invalid count",
     )
-    if policy != "open":
+    if policy not in trial.OPEN:
         require(
             sw["issued"] == v["samples"]
             and 0 <= sw["max_sample_age_ms"] <= 10
@@ -55,7 +55,7 @@ def chronology(job, policy, v, t):
     expected = 12
     if alarm is not None:
         require(
-            policy != "open"
+            policy not in trial.OPEN
             and type(alarm) is int
             and alarm % 10 == 0
             and (
@@ -84,8 +84,8 @@ def chronology(job, policy, v, t):
             elif policy == "base":
                 expected, target = stops.choose("e3", alarm // 10)
             else:
-                expected, target = routes.choose("e3", alarm // 10)
-    if policy == "assist":
+                expected, target = routes.choose(trial.profile(policy), alarm // 10)
+    if policy in trial.SUPPORT:
         from sim import stride_assist as assist
 
         predicted = sw["support_estimate"]
@@ -110,7 +110,7 @@ def chronology(job, policy, v, t):
         and sw["too_late"] is (target is None and alarm is not None),
         "missed branch",
     )
-    walk = routes.plan("e3", 12)
+    walk = routes.plan(trial.profile(policy), 12)
     if target is None:
         fork = sent = None
         target = walk
@@ -163,7 +163,7 @@ def describe(job, policy, record):
         and record["hardware_output"] is False
         and v["hardware_output"] is False
         and v["requested"] == 12
-        and v["protected"] is (policy != "open"),
+        and v["protected"] is (policy not in trial.OPEN),
         "input mismatch",
     )
     require(
@@ -219,7 +219,7 @@ def describe(job, policy, record):
         "failed"
         if errors
         else "reference"
-        if policy == "open"
+        if policy in trial.OPEN
         else "hold"
         if n == 0
         else "complete"
@@ -281,15 +281,21 @@ def verified(folder):
     policy = header["policy"]
     tags, groups = header["families"], header["groups"]
     expected = trial.manifest(policy, tags, groups, header["workers"])
-    # Frozen pre-support archive (76c6043). Verify both exact old source
-    # digests together; an arbitrary mixture of versions is not accepted.
-    if policy in ("open", "base", "bridge", "pair"):
-        previous = {
-            "sim/stride_dispatch.py": "70c0a20a4f028435d239250593208573906a38c8b8a3bf210c2ca981e87044b7",
-            "tools/stream_trial.py": "a930228456e35b13a49a268c7a5559d4912b1d9440724bf1a05bbf575d78af4b",
-        }
-        if all(header["sources"].get(k) == v for k, v in previous.items()):
-            expected["sources"].update(previous)
+    # Match a whole archived source set. Never mix individual file overrides.
+    previous = {
+        "3b9f45bdcf49c2659f53da5aaad383a652387c5bf790be2beab4dc26006b28a8": (
+            "open",
+            "base",
+            "bridge",
+            "pair",
+        ),  # 76c6043
+        "b8350cf36e9a5e9bde04b1c89979ee7e3b17973bfae0e5237a56346d86c1f2f9": (
+            "assist",
+        ),  # 16d4602
+    }
+    stamp = sha256(protocol.pack(header["sources"]).encode()).hexdigest()
+    if policy in previous.get(stamp, ()):
+        expected["sources"] = header["sources"]
     require(
         protocol.pack(header) == protocol.pack(expected),
         "changed environment, source, or manifest",
@@ -341,7 +347,8 @@ def report(folder, baseline=None):
         previous = old["policy"]
         require(
             old["input_sha"] == h["input_sha"]
-            and "open" not in (previous, h["policy"]),
+            and previous not in trial.OPEN
+            and h["policy"] not in trial.OPEN,
             "unmatched guard",
         )
         index = reader.groups(prev)

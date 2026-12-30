@@ -34,9 +34,31 @@ class Forks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     r.plan(name, n)
 
+    def test_s40_preserves_integer_order_and_prefixes(self):
+        r = self.r
+        import numpy as np
+
+        targets = {
+            6: "4f6cd54795b25739b0f5ec2aab792a76f238808f9ec248804cfa474e7460a54d",
+            8: "69a678c232754989929ab9655f93f0048090bd0bf0e5a77d6071d4b57f2ca1b0",
+            10: "3488ce6b845f09dfb5f825f97647e112d497e73bb3051c89773615bbeb1bfba2",
+            12: "4e43b5815e337433eee6cdba3ae2293f45606fe25d9e55e0d288ee74019f31d1",
+        }
+        for n, expected in targets.items():
+            a, b = r.plan("s40", n), r.plan("e3", n)
+            self.assertFalse(a.flags.writeable)
+            np.testing.assert_array_equal(a[:517], b[:517])
+            np.testing.assert_array_equal(a[600:], b[600:])
+            self.assertEqual(expected, r.plans.digest(a))
+            self.assertLessEqual(np.max(np.abs(np.rint((a - b) / r.plant.TICK))), 3.0)
+        self.assertEqual(
+            r.plans.digest(r.plan("s38", 12)),
+            "35a5e41cf1803d49bc3339930d2cdf995b5a16cf3154de24797ac7301e891df4",
+        )
+
     def test_no_earlier_delivery_promised_after_deadline(self):
         r = self.r
-        for name in ("p16", "e3"):
+        for name in ("p16", "e3", "s38", "s40"):
             base = r.plan(name, 12)
             expected = [
                 (50, 0, 520, 520),

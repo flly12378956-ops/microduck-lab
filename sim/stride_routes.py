@@ -5,12 +5,31 @@ import math
 import numpy as np
 from sim import stride_plans as plans, stride_stops as stops, plant
 
-PROFILES = ("e3", "p16")
+PROFILES = ("e3", "p16", "s38", "s40")
 PATCH = (
     (3, 517, (1, 2, 1)),
     (2, 517, (1, 1, 1)),
     (5, 586, (1, 1, 1)),
     (1, 527, (1,) * 8),
+)
+SHARED = PATCH[:3] + (
+    (2, 519, (1, 1, 1, 1)),
+    (1, 524, (-1,) * 4),
+)
+S38 = SHARED + (
+    (6, 522, (1,)),
+    (5, 533, (1, 1, -1, -1)),
+    (7, 572, (1,)),
+)
+S40 = SHARED + (
+    # The two additions at 519 overlap. Do not merge before floating-point addition.
+    (2, 519, (1, 1, -1, -1)),
+    (7, 574, (-1,)),
+    (5, 572, (-1,)),
+    (5, 597, (-1,) * 3),
+    (5, 524, (1, 1, -1, -1)),
+    (6, 526, (1, -1)),
+    (7, 537, (-1,) * 5),
 )
 DEADLINES = (
     (50, 0),
@@ -43,9 +62,9 @@ def plan(profile, n):
         y[521 + shift :] = plan(profile, 3)[521 : len(y) - shift]
     else:
         y = plans.length(n, "e3").copy()
-        if profile == "p16":
-            for axis, start, values in PATCH:
-                y[start : start + len(values), axis] += np.asarray(values) * plant.TICK
+        changes = {"p16": PATCH, "s38": S38, "s40": S40, "e3": ()}
+        for axis, start, values in changes[profile]:
+            y[start : start + len(values), axis] += np.asarray(values) * plant.TICK
     return plans.check(y)
 
 

@@ -94,6 +94,19 @@ class Replay(unittest.TestCase):
         h = t.manifest("assist", ["bench"], 1, 3)
         self.assertIn("sim/stride_assist.py", h["sources"])
         self.assertEqual(h["secondary"], t.AUGMENT)
+        s = t.manifest("s40", ["past"], 1, 2)
+        self.assertNotEqual(s["reference"], h["reference"])
+        self.assertIsNone(s["secondary"])
+        self.assertNotEqual(s["primary"], h["primary"])
+        self.assertEqual(t.manifest("s40d", ["past"], 1, 2)["primary"], s["primary"])
+        self.assertEqual(
+            t.manifest("s40d", ["past"], 1, 2)["reference"], s["reference"]
+        )
+        self.assertNotEqual(t.manifest("s40d", ["past"], 1, 2)["secondary"], t.AUGMENT)
+        self.assertEqual(
+            t.manifest("s40_open", ["past"], 1, 2)["reference"], s["reference"]
+        )
+        self.assertIsNone(t.manifest("s40_open", ["past"], 1, 2)["primary"])
         self.assertEqual(
             h["reference"], t.manifest("base", ["bench"], 1, 3)["reference"]
         )

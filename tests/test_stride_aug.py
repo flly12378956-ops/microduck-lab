@@ -42,6 +42,18 @@ class Calibration(unittest.TestCase):
             a.single(r, plan="e3")
         ids = np.array([1, 2], dtype=np.int64)
         small = np.zeros((2, 2800, 3))
+        for name in ("s38", "s40"):
+            self.assertEqual(
+                a.stamp_for(name, ids, small, True),
+                a.base.signature(a.routes.plan(name, 12), small, ids),
+            )
+            self.assertNotEqual(
+                a.stamp_for(name, ids, small, True),
+                a.stamp_for(name, ids, small, False),
+            )
+            self.assertNotEqual(
+                a.stamp_for(name, ids, small, True), a.stamp_for("e3", ids, small, True)
+            )
         stamp = a.signature("e3", ids, small)
         self.assertNotEqual(stamp, a.signature("p16", ids, small))
         for bad in ([2, 1], [1, 1], [1, 1300]):

@@ -100,21 +100,28 @@ def single(run, *, plan):
     ), trace
 
 
-def read(folder, profile):
+def stamp_for(name, ids, curves, first):
+    if first:
+        return base.signature(routes.plan(name, 12), curves, ids)
+    return signature(name, ids, curves)
+
+
+def read(folder, profile, *, first=False):
     head, log = review.read_log(folder)
     if (
         head["plan"] != profile
-        or head["source"] != "augmented_calibration"
+        or head["source"] != ("calibration_only" if first else "augmented_calibration")
         or head["hardware_output"] is not False
         or head["authorizes_motion"] is not False
-        or head["seed"] != SEED
+        or head["seed"] != (cases.FIT_SEED if first else SEED)
+        or head["reference"] != routes.plans.digest(routes.plan(profile, 12))
     ):
         raise ValueError("unexpected input")
     with np.load(folder / "bank.npz", allow_pickle=False) as f:
         ids, a, stamp = f["ids"], f["curves"], str(f["stamp"].item())
-    if stamp != signature(profile, ids, a):
+    if stamp != stamp_for(profile, ids, a, first):
         raise ValueError("bank mismatch")
-    check_rows(list(grid()), log, ids, a)
+    check_rows(list(grid(first=first)), log, ids, a)
     for r in log:
         if r["accepted"] is not (
             not (r["exact_errors"] or score.reasons(r["metrics"], 12))
@@ -130,12 +137,10 @@ def main():
     p.add_argument(
         "--first",
         action="store_true",
-        help="rebuild the smaller pinned E3 calibration instead",
+        help="use the original 702 trial grid, with the selected profile",
     )
     p.add_argument("--workers", type=int, choices=range(1, 13), default=4)
     a = p.parse_args()
-    if a.first and a.plan != "e3":
-        p.error("the original grid is only pinned here for E3")
     fast.build()
     tasks = list(grid(first=a.first))
     sources = protocol.sources("h")
@@ -182,12 +187,9 @@ def main():
         check_rows(tasks, raw, ids, curves)
         arr = np.stack(curves)
         idx = np.asarray(ids, dtype=np.int64)
-        if a.first:
-            stamp = base.signature(routes.plan(a.plan, 12), arr, idx)
-            if stamp != review.runner.BANK_STAMP[a.plan]:
-                raise ValueError("first calibration differs")
-        else:
-            stamp = signature(a.plan, idx, arr)
+        stamp = stamp_for(a.plan, idx, arr, a.first)
+        if a.first and a.plan == "e3" and stamp != review.runner.BANK_STAMP["e3"]:
+            raise ValueError("first calibration differs")
         with (a.out / "bank.npz").open("xb") as stream:
             np.savez(stream, curves=arr, ids=idx, stamp=stamp)
         print("accepted", len(idx), stamp, flush=True)

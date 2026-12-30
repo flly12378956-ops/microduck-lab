@@ -21,8 +21,14 @@ from sim import phase_kernel, stride_bank, stride_aug
 from tools import stride_trial as protocol, stride_run
 
 AUGMENT = "facf33c85d7c4e435c2c9222a9f59fc65d97289d80730d3719c6c1062c2b250b"
-POLICIES = dispatch.MODES + ("open", "assist")
-DUAL = ("pair", "assist")
+S40_BANK = "61e6136b51148dade8956641013d73746c003a7c72f9e007c54bbcab1b7dd3c3"
+S40_AUG = "34697cc5d4dba3d68529095c7162e0656c7dd521adcbda8001261d05c0419a9f"
+OPEN = ("open", "s40_open")
+POLICIES = dispatch.MODES + OPEN + ("assist", "s40", "s40d")
+DUAL = ("pair", "assist", "s40d")
+SUPPORT = ("assist", "s40", "s40d")
+BANKS = {"e3": stride_run.BANK_STAMP["e3"], "s40": S40_BANK}
+AUXILIARY = {"e3": AUGMENT, "s40": S40_AUG}
 FILES = (
     "sim/stride_fast.py",
     "sim/stride_window.c",
@@ -34,9 +40,15 @@ FILES = (
 )
 
 
+def profile(policy):
+    if policy not in POLICIES:
+        raise ValueError("unknown policy")
+    return "s40" if policy.startswith("s40") else "e3"
+
+
 def sources(policy="base"):
     out = protocol.sources("e3")
-    extra = ("sim/stride_assist.py",) if policy == "assist" else ()
+    extra = ("sim/stride_assist.py",) if policy in SUPPORT else ()
     for name in (*FILES, *stride_run.FILES, *extra):
         out[name] = sha256((protocol.ROOT / name).read_bytes()).hexdigest()
     return out
@@ -76,9 +88,9 @@ def manifest(policy, families, groups, workers):
         expected=len(rows),
         input_sha=sha256(protocol.pack(ids).encode()).hexdigest(),
         sources=sources(policy),
-        primary=None if policy == "open" else stride_run.BANK_STAMP["e3"],
-        secondary=AUGMENT if policy in DUAL else None,
-        reference=plans.digest(routes.plan("e3", 12)),
+        primary=None if policy in OPEN else BANKS[profile(policy)],
+        secondary=AUXILIARY[profile(policy)] if policy in DUAL else None,
+        reference=plans.digest(routes.plan(profile(policy), 12)),
         workers=workers,
         python=platform.python_version(),
         numpy=np.__version__,
@@ -87,14 +99,27 @@ def manifest(policy, families, groups, workers):
 
 
 @lru_cache(maxsize=1)
-def learn(bank, augment):
-    base = stride_run.learn("e3", bank)
+def primary(bank, plan):
+    if plan not in BANKS:
+        raise ValueError("unknown calibration profile")
+    w = routes.plan(plan, 12)
+    curves, ids = stride_bank.read(bank, w)
+    if stride_bank.signature(w, curves, ids) != BANKS[plan]:
+        raise ValueError("unexpected primary calibration")
+    return curves, ids
+
+
+@lru_cache(maxsize=1)
+def learn(bank, augment, plan="e3"):
+    from sim import stride_controller as ctrl
+
+    c, _ = primary(bank, plan)
+    base = ctrl.library(c)
     other = None
     if augment is not None:
-        a, code = stride_aug.read(augment, "e3")
-        if code != AUGMENT:
+        a, code = stride_aug.read(augment, plan)
+        if code != AUXILIARY[plan]:
             raise ValueError("unexpected auxiliary calibration")
-        c, _ = stride_bank.read(bank, routes.plan("e3", 12))
         other = phase_kernel.train(
             np.concatenate((c[::2], a[::2])), window=110, ridge=0.27, quadratic=1.0
         )
@@ -102,11 +127,10 @@ def learn(bank, augment):
 
 
 @lru_cache(maxsize=1)
-def assessor(bank):
+def assessor(bank, plan="e3"):
     from sim import stride_assist as assist
 
-    stride_run.learn("e3", bank)
-    c, ids = stride_bank.read(bank, routes.plan("e3", 12))
+    c, ids = primary(bank, plan)
     grid = stride_bank.grid()
     cases = [grid[i - 1].case for i in ids]
     labels = [(r["delta_g"], r["trunk_shift_mm"][1]) for r in cases]
@@ -159,12 +183,12 @@ def label(n, errors, guarded):
     return "complete" if n == 12 else "short"
 
 
-def measure(trial, control, times, guarded):
+def measure(trial, control, times, guarded, plan="e3"):
     sim = trial.sim
     sw = control.status()
     n = sw["planned_steps"]
     val = score.motion(trial, n)
-    first, sent = plans.first(sim.controls, routes.plan("e3", 12))
+    first, sent = plans.first(sim.controls, routes.plan(plan, 12))
     limit = (
         sim.stop_time * 1000 if sim.stop_time is not None else len(sim.controls) * 10
     )
@@ -209,35 +233,38 @@ def measure(trial, control, times, guarded):
     return val, dict(outcome=kind, errors=errors, planned=n, trigger=t, applied=applied)
 
 
+def controller(policy, bank, augment, stats):
+    """Fit on separate calibration motions and initialize from stationary gyro."""
+    plan = profile(policy)
+    if (policy in DUAL) != (augment is not None) or (policy in OPEN) != (bank is None):
+        raise ValueError("incorrect calibration arguments")
+    if policy in OPEN:
+        control = stride_run.Diagnostic("e3")
+        control.walk = routes.plan(plan, 12)
+        return control
+    base, second, prefix = learn(bank, augment, plan)
+    if policy in SUPPORT:
+        from sim import stride_assist as assist
+
+        model = assist.S40 if plan == "s40" else assist.Monitor
+        return model(
+            base, stats, second=second, prefix=prefix, assessor=assessor(bank, plan)
+        )
+    return dispatch.Policy(policy, base, stats, second=second, prefix=prefix)
+
+
 def process(job, *, policy, bank, augment):
-    guarded = policy != "open"
+    guarded = policy not in OPEN
     values = stream.signals(job)
     arrivals = stream.delivery(job)
-    if guarded:
-        base, second, prefix = learn(bank, augment)
-        if policy == "assist":
-            from sim import stride_assist as assist
-
-            dec = assist.Monitor(
-                base,
-                values.stats,
-                second=second,
-                prefix=prefix,
-                assessor=assessor(bank),
-            )
-        else:
-            dec = dispatch.Policy(
-                policy, base, values.stats, second=second, prefix=prefix
-            )
-        control = dispatch.Queue(dec, values.channel)
-    else:
-        control = stride_run.Diagnostic("e3")
+    dec = controller(policy, bank, augment, values.stats)
+    control = dispatch.Queue(dec, values.channel) if guarded else dec
     e = engine.rollout(
         job.run, control, values.even, values.odd, job.variant, arrivals=arrivals
     )
-    if policy == "assist" and e.sim.stop_time is None:
+    if policy in SUPPORT and e.sim.stop_time is None:
         control.finish()
-    val, summary = measure(e, control, arrivals, guarded)
+    val, summary = measure(e, control, arrivals, guarded, profile(policy))
     trace = e.extra()
     trace.update(
         demand_Nm=e.audit["demand_Nm"],
@@ -268,18 +295,21 @@ def main():
     a = p.parse_args()
     if a.out.exists():
         p.error("choose a new output folder")
-    if (a.policy in DUAL) != (a.augment is not None) or (a.policy != "open") != (
+    if (a.policy in DUAL) != (a.augment is not None) or (a.policy not in OPEN) != (
         a.bank is not None
     ):
-        p.error("use --bank for protected policies and --augment for pair or assist")
+        p.error(
+            "use --bank for protected policies and --augment for pair, assist or s40d"
+        )
     rows = select(a.suite, a.groups)
     meta = manifest(a.policy, a.suite, a.groups, a.workers)
     engine.build()
     start = time.perf_counter()
     if a.bank:
-        base, other, _ = learn(a.bank, a.augment)
-        if a.policy == "assist":
-            assessor(a.bank)
+        plan = profile(a.policy)
+        base, other, _ = learn(a.bank, a.augment, plan)
+        if a.policy in SUPPORT:
+            assessor(a.bank, plan)
         print(
             "CPU fits",
             round(time.perf_counter() - start, 2),

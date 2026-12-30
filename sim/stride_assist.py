@@ -77,35 +77,17 @@ def choice(k):
     return routes.choose("e3", k)
 
 
-class Monitor(dispatch.Policy):
-    def __init__(self, fit, stats, *, second, assessor, prefix=None):
-        super().__init__("pair", fit, stats, second=second, prefix=prefix)
+class _Supported(dispatch.Policy):
+    def __init__(self, mode, fit, stats, *, second, assessor, prefix):
+        super().__init__(mode, fit, stats, second=second, prefix=prefix)
         self.assessor = assessor
         self.support = np.zeros((N, 3))
         self.estimated = None
-        self.raw_streak = 0
-        self.base_estimate = None
-        late()
-
-    def _combine(self, k, estimate, other):
-        self.base_estimate = estimate
-        # Use the original fit at the boundary between launch and the first cycle.
-        if 433 <= k < 540:
-            return estimate
-        return super()._combine(k, estimate, other)
 
     def ingest(self, i, gyro, ready_ms):
         super().ingest(i, gyro, ready_ms)
         if i < N:
             self.support[i] = np.asarray(gyro) - self.bias
-        # Keep the uncorrected consecutive check active in the braking window.
-        if i % 2 == 0 and self.trigger is None and 2 * 522 <= i <= 2 * 539:
-            raw = self.observed[i // 2] - self.base_estimate
-            self.raw_streak = (
-                self.raw_streak + 1 if np.linalg.norm(raw) > ctrl.TRIP else 0
-            )
-            if self.raw_streak >= ctrl.STREAK and self.pending is None:
-                self.pending = i * 5
 
     def evaluate_support(self):
         if self.seen < N:
@@ -120,10 +102,6 @@ class Monitor(dispatch.Policy):
                 return "support_fit"
         return cause
 
-    def _choice(self, k):
-        self.recovery = 522 <= k <= 539
-        return choice(k)
-
     def _trip(self, k, cause):
         if cause == "support_fit":
             self.evidence = 5 * (N - 1)
@@ -131,3 +109,58 @@ class Monitor(dispatch.Policy):
 
     def status(self):
         return dict(super().status(), support_estimate=self.estimated)
+
+
+class S40(_Supported):
+    """Use a separate calibration and profile for every S40 route."""
+
+    def __init__(self, fit, stats, *, second, assessor, prefix=None):
+        super().__init__(
+            "bridge" if second is None else "pair",
+            fit,
+            stats,
+            second=second,
+            assessor=assessor,
+            prefix=prefix,
+        )
+        self.profile = "s40"
+        self.walk = self.selected = routes.plan(self.profile, 12)
+        for k, _ in routes.DEADLINES:
+            self._choice(k)
+
+    def _choice(self, k):
+        return routes.choose(self.profile, k)
+
+
+class Monitor(_Supported):
+    """Historical E3 comparison only. Includes the rejected late return."""
+
+    def __init__(self, fit, stats, *, second, assessor, prefix=None):
+        super().__init__(
+            "pair", fit, stats, second=second, assessor=assessor, prefix=prefix
+        )
+        self.raw_streak = 0
+        self.base_estimate = None
+        late()
+
+    def _combine(self, k, estimate, other):
+        self.base_estimate = estimate
+        # Use the original fit at the boundary between launch and the first cycle.
+        if 433 <= k < 540:
+            return estimate
+        return super()._combine(k, estimate, other)
+
+    def ingest(self, i, gyro, ready_ms):
+        super().ingest(i, gyro, ready_ms)
+        # Keep the uncorrected consecutive check active in the braking window.
+        if i % 2 == 0 and self.trigger is None and 2 * 522 <= i <= 2 * 539:
+            raw = self.observed[i // 2] - self.base_estimate
+            self.raw_streak = (
+                self.raw_streak + 1 if np.linalg.norm(raw) > ctrl.TRIP else 0
+            )
+            if self.raw_streak >= ctrl.STREAK and self.pending is None:
+                self.pending = i * 5
+
+    def _choice(self, k):
+        self.recovery = 522 <= k <= 539
+        return choice(k)
