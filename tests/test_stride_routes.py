@@ -73,6 +73,24 @@ class Forks(unittest.TestCase):
         for n in (2, 3):
             np.testing.assert_array_equal(r.plan("s41", n), r.plan("e3", n))
 
+    def test_s42_only_changes_the_return_after_the_fork(self):
+        r = self.r
+        import numpy as np
+
+        expected = {
+            2: "573347d2d5ee2fde823fd035a22fa7b2b6b84e06eb99d49c89e86797f1a29899",
+            3: "4587a8f9d738b9a16954b5e20e17dd742b17c1c823e1ff29bd4a05db7e14dffc",
+            6: "a90e6aa229787c31a5cedf966d08b3dec524d5b8a0d8d4452feec6f54ec80212",
+            11: "3779c28c2067ac7586384db10ed6bbc103965afbaf26810475cf03ea458a55f9",
+        }
+        for n, at in ((2, 440), (3, 536), (6, 719), (11, 1088)):
+            a, b = r.plan("s42", n), r.plan("s41", n)
+            self.assertEqual(expected[n], r.plans.digest(a))
+            self.assertEqual(r.plans.first(a, b), (10 * at, 10 * at))
+            self.assertLessEqual(np.abs((a - b) / r.plant.TICK).max(), 1 + 1e-11)
+        for n in (8, 10, 12):
+            np.testing.assert_array_equal(r.plan("s42", n), r.plan("s41", n))
+
     def test_no_earlier_delivery_promised_after_deadline(self):
         r = self.r
         for name in r.PROFILES:

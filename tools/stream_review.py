@@ -21,6 +21,24 @@ from tools import (
 require = reader.require
 
 
+def forward_check(sw, samples):
+    """Check the 4.33 s causal extrapolation veto, including missing checks."""
+    alarm, reason = sw["trigger_ms"], sw["reason"]
+    x = sw["longitudinal_mm"]
+    expected = samples > 433 and (
+        alarm is None or alarm > 4330 or reason == "longitudinal_fit"
+    )
+    require((x is not None) == expected, "longitudinal check missing or spurious")
+    if x is not None:
+        require(type(x) in (int, float) and np.isfinite(x), "longitudinal diagnostic")
+    refused = x is not None and abs(x) > 1.0
+    require(
+        (reason == "longitudinal_fit") == refused
+        and (not refused or (alarm == 4330 and sw["evidence_ms"] == 4315)),
+        "longitudinal trigger",
+    )
+
+
 def chronology(job, policy, v, t):
     sw = v["switch"]
     n, alarm = sw["planned_steps"], sw["trigger_ms"]
@@ -102,6 +120,8 @@ def chronology(job, policy, v, t):
             and (not refused or (alarm == 2500 and sw["evidence_ms"] == 2485)),
             "support trigger",
         )
+    if policy == "s42":
+        forward_check(sw, v["samples"])
     rescue = policy == "assist" and alarm is not None and 5220 <= alarm <= 5390
     require(sw.get("late_recovery", False) is rescue, "recovery flag")
     require(

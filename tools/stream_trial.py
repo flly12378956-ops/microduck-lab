@@ -23,12 +23,14 @@ from tools import stride_trial as protocol, stride_run
 AUGMENT = "facf33c85d7c4e435c2c9222a9f59fc65d97289d80730d3719c6c1062c2b250b"
 S40_BANK = "61e6136b51148dade8956641013d73746c003a7c72f9e007c54bbcab1b7dd3c3"
 S40_AUG = "34697cc5d4dba3d68529095c7162e0656c7dd521adcbda8001261d05c0419a9f"
-OPEN = ("open", "s40_open")
-POLICIES = dispatch.MODES + OPEN + ("assist", "s40", "s40d")
-DUAL = ("pair", "assist", "s40d")
-SUPPORT = ("assist", "s40", "s40d")
-BANKS = {"e3": stride_run.BANK_STAMP["e3"], "s40": S40_BANK}
-AUXILIARY = {"e3": AUGMENT, "s40": S40_AUG}
+S41_BANK = "2aeffb514bf2706a1786845913f7cf27da1f68e91720b74a1e84f10568e2b217"
+S41_AUG = "caf1ce4306d76f94da7413aac47a5c836ecf0940649121774735db1bf6e82e37"
+OPEN = ("open", "s40_open", "s42_open")
+POLICIES = dispatch.MODES + OPEN + ("assist", "s40", "s40d", "s42")
+DUAL = ("pair", "assist", "s40d", "s42")
+SUPPORT = ("assist", "s40", "s40d", "s42")
+BANKS = {"e3": stride_run.BANK_STAMP["e3"], "s40": S40_BANK, "s42": S41_BANK}
+AUXILIARY = {"e3": AUGMENT, "s40": S40_AUG, "s42": S41_AUG}
 FILES = (
     "sim/stride_fast.py",
     "sim/stride_window.c",
@@ -43,12 +45,16 @@ FILES = (
 def profile(policy):
     if policy not in POLICIES:
         raise ValueError("unknown policy")
+    if policy.startswith("s42"):
+        return "s42"
     return "s40" if policy.startswith("s40") else "e3"
 
 
 def sources(policy="base"):
     out = protocol.sources("e3")
     extra = ("sim/stride_assist.py",) if policy in SUPPORT else ()
+    if policy == "s42":
+        extra += ("sim/stride_local.py",)
     for name in (*FILES, *stride_run.FILES, *extra):
         out[name] = sha256((protocol.ROOT / name).read_bytes()).hexdigest()
     return out
@@ -110,6 +116,18 @@ def primary(bank, plan):
 
 
 @lru_cache(maxsize=1)
+def secondary(augment, plan):
+    # S42 changes the short returns only. Reuse the original S41 fits.
+    source = "s41" if plan == "s42" else plan
+    if plans.digest(routes.plan(source, 12)) != plans.digest(routes.plan(plan, 12)):
+        raise ValueError("calibration path mismatch")
+    a, code = stride_aug.read(augment, source)
+    if code != AUXILIARY[plan]:
+        raise ValueError("unexpected auxiliary calibration")
+    return a
+
+
+@lru_cache(maxsize=1)
 def learn(bank, augment, plan="e3"):
     from sim import stride_controller as ctrl
 
@@ -117,9 +135,7 @@ def learn(bank, augment, plan="e3"):
     base = ctrl.library(c)
     other = None
     if augment is not None:
-        a, code = stride_aug.read(augment, plan)
-        if code != AUXILIARY[plan]:
-            raise ValueError("unexpected auxiliary calibration")
+        a = secondary(augment, plan)
         other = phase_kernel.train(
             np.concatenate((c[::2], a[::2])), window=110, ridge=0.27, quadratic=1.0
         )
@@ -135,6 +151,18 @@ def assessor(bank, plan="e3"):
     cases = [grid[i - 1].case for i in ids]
     labels = [(r["delta_g"], r["trunk_shift_mm"][1]) for r in cases]
     return assist.fit(c[:, : assist.N], labels)
+
+
+@lru_cache(maxsize=1)
+def local_prior(bank, augment, plan):
+    from sim import stride_local as local
+
+    c, ids = primary(bank, plan)
+    grid = stride_bank.grid()
+    labels = [grid[i - 1].case["trunk_shift_mm"][0] for i in ids]
+    forward = local.fit_forward(c[:, : local.FORWARD_N], labels)
+    prior = local.templates(np.concatenate((c, secondary(augment, plan))))
+    return prior, forward
 
 
 def arrived(stamp, schedule, limit):
@@ -243,6 +271,19 @@ def controller(policy, bank, augment, stats):
         control.walk = routes.plan(plan, 12)
         return control
     base, second, prefix = learn(bank, augment, plan)
+    if policy == "s42":
+        from sim import stride_local as local
+
+        prior, forward = local_prior(bank, augment, plan)
+        return local.S42(
+            base,
+            stats,
+            second=second,
+            assessor=assessor(bank, plan),
+            prefix=prefix,
+            prior=prior,
+            forward=forward,
+        )
     if policy in SUPPORT:
         from sim import stride_assist as assist
 
@@ -299,7 +340,7 @@ def main():
         a.bank is not None
     ):
         p.error(
-            "use --bank for protected policies and --augment for pair, assist or s40d"
+            "use --bank for protected policies and --augment for " + ", ".join(DUAL)
         )
     rows = select(a.suite, a.groups)
     meta = manifest(a.policy, a.suite, a.groups, a.workers)
@@ -310,6 +351,8 @@ def main():
         base, other, _ = learn(a.bank, a.augment, plan)
         if a.policy in SUPPORT:
             assessor(a.bank, plan)
+        if a.policy == "s42":
+            local_prior(a.bank, a.augment, plan)
         print(
             "CPU fits",
             round(time.perf_counter() - start, 2),

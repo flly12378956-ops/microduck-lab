@@ -46,6 +46,11 @@ def fit(histories, labels):
         or not np.isfinite(y).all()
     ):
         raise ValueError("unexpected support calibration")
+    return Support(*ridge_parameters(a, y))
+
+
+def ridge_parameters(a, y):
+    """Fit a centered ridge map after validating each task's own input shape."""
     a = a.reshape(len(a), -1)
     mu, offset = a.mean(0), y.mean(0)
     x = a - mu
@@ -57,7 +62,7 @@ def fit(histories, labels):
     w = x.T @ coef
     for item in (mu, offset, w):
         item.flags.writeable = False
-    return Support(mu, w, offset)
+    return mu, w, offset
 
 
 @lru_cache(maxsize=1)
@@ -114,6 +119,8 @@ class _Supported(dispatch.Policy):
 class S40(_Supported):
     """Use a separate calibration and profile for every S40 route."""
 
+    route = "s40"
+
     def __init__(self, fit, stats, *, second, assessor, prefix=None):
         super().__init__(
             "bridge" if second is None else "pair",
@@ -123,7 +130,7 @@ class S40(_Supported):
             assessor=assessor,
             prefix=prefix,
         )
-        self.profile = "s40"
+        self.profile = self.route
         self.walk = self.selected = routes.plan(self.profile, 12)
         for k, _ in routes.DEADLINES:
             self._choice(k)
