@@ -32,7 +32,7 @@ class ScreenTests(unittest.TestCase):
 
     def test_equal_limits_and_boundary_crossings(self):
         s = self.scorer
-        for n in [0, 2, 3, 4, 6, 8, 10, 12]:
+        for n in [0, 2, 3, 4, 6, 8, 10, 11, 12]:
             self.assertEqual(s.reasons(self.example(n), n), [])
         r = self.example()
         for name, bad in (

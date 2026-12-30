@@ -314,8 +314,9 @@ def verified(folder):
     # verdicts with the stricter test above. Any disagreement fails closed.
     path = "sim/stride_score.py"
     old_hash = "eb5dd01230106354781a81f764e463e29734524a7d4e71c940c20e6d0d62a88f"
-    if path in sources and h["sources"].get(path) == old_hash:
-        sources[path] = old_hash
+    before_eleven = "e448d2df922e46cf1dcc52f83f628e718af165f553c3eefa9bfbddb9e4b206e0"
+    if path in sources and h["sources"].get(path) in (old_hash, before_eleven):
+        sources[path] = h["sources"][path]
     require(h["sources"] == sources, "source versions differ from the recorded run")
     rows = [describe(h, tag, r, x) for (tag, r), x in zip(inputs(h), raw, strict=True)]
     return h, rows

@@ -1,0 +1,77 @@
+"""Finite, offline alternatives. Counts refer only to simulated joint coordinates."""
+
+from functools import lru_cache
+import math
+import numpy as np
+from sim import stride_plans as plans, stride_stops as stops, plant
+
+PROFILES = ("e3", "p16")
+PATCH = (
+    (3, 517, (1, 2, 1)),
+    (2, 517, (1, 1, 1)),
+    (5, 586, (1, 1, 1)),
+    (1, 527, (1,) * 8),
+)
+DEADLINES = (
+    (50, 0),
+    (250, 0),
+    (433, 2),
+    (493, 3),
+    (624, 6),
+    (755, 8),
+    (886, 10),
+    (1043, 11),
+)
+
+
+@lru_cache(maxsize=32, typed=True)
+def plan(profile, n):
+    if (
+        profile not in PROFILES
+        or type(n) is not int
+        or n not in (2, 3, 6, 8, 10, 11, 12)
+    ):
+        raise ValueError("unknown route")
+    if n == 2:
+        return plans.short(plans.reference("s1"))
+    if n == 3:
+        return stops.settle(523)
+    if n == 11:
+        y = plan(profile, 12).copy()
+        # Four repeated two-step intervals have shifted the last opportunity.
+        shift = 4 * 131
+        y[521 + shift :] = plan(profile, 3)[521 : len(y) - shift]
+    else:
+        y = plans.length(n, "e3").copy()
+        if profile == "p16":
+            for axis, start, values in PATCH:
+                y[start : start + len(values), axis] += np.asarray(values) * plant.TICK
+    return plans.check(y)
+
+
+@lru_cache(maxsize=20)
+def _alternative(profile, deadline, count):
+    y = plan(profile, 12)
+    x = plan(profile, count) if count else plans.hold(y, deadline + 2)
+    diff, sent = plans.first(x, y)
+    if diff != (deadline + 2) * 10 or sent is None or sent < diff:
+        raise ValueError("prefix mismatch")
+    return x
+
+
+def choose(profile, sample):
+    if profile not in PROFILES or type(sample) is not int or not 0 <= sample < 1400:
+        raise ValueError("invalid selection")
+    for deadline, n in DEADLINES:
+        if sample <= deadline:
+            return n, _alternative(profile, deadline, n)
+    return 12, None
+
+
+def exact_errors(distances, slip, n):
+    rejected = []
+    if len(distances) != n or any(not math.isfinite(v) or v < 20 for v in distances):
+        rejected.append("step_length")
+    if slip is None or not math.isfinite(slip) or not 0 <= slip <= 2:
+        rejected.append("slip")
+    return rejected

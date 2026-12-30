@@ -32,7 +32,7 @@ def _between(value, lo, hi):
 
 
 def reasons(v, n):
-    if type(n) is not int or n not in (0, 2, 3, 4, 6, 8, 10, 12):
+    if type(n) is not int or n not in (0, 2, 3, 4, 6, 8, 10, 11, 12):
         raise ValueError("unknown landing count")
     result = []
     if v["samples"] != 1400 or v["warnings"] != 0 or v["stop_s"] is not None:

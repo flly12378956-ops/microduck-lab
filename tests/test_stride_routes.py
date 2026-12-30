@@ -1,0 +1,77 @@
+"""All new finite forks must share their prefix and keep the old rate envelope."""
+
+from importlib.util import find_spec
+import unittest
+
+
+@unittest.skipUnless(
+    all(find_spec(k) for k in ("numpy", "mujoco")), "install lab dependencies"
+)
+class Forks(unittest.TestCase):
+    def setUp(self):
+        self.assertIsNotNone(find_spec("sim.stride_routes"))
+        from sim import stride_routes
+
+        self.r = stride_routes
+
+    def test_small_patch_does_not_move_the_preparation(self):
+        r = self.r
+        for n in [6, 8, 10, 11, 12]:
+            a, b = (r.plan(k, n) for k in ("e3", "p16"))
+            self.assertEqual(r.plans.first(a, b), (5170, 5170))
+            self.assertEqual(int((a != b).sum()), 17)
+            self.assertFalse(b.flags.writeable)
+        self.assertEqual(
+            r.plans.digest(r.plan("p16", 12)),
+            "95a0a26d4e41f4a49bf8ba54581805891f5bdf6b50d92fcf7f6ef90057f24cb8",
+        )
+        self.assertEqual(
+            r.plans.digest(r.plan("e3", 11)),
+            "073737505032129473ae12ce88bdb2e722d1557114608aa66813884622ae8825",
+        )
+        for name in ("e3", "p16"):
+            for n in (0, 1, 4, 5, 9, 13):
+                with self.assertRaises(ValueError):
+                    r.plan(name, n)
+
+    def test_no_earlier_delivery_promised_after_deadline(self):
+        r = self.r
+        for name in ("p16", "e3"):
+            base = r.plan(name, 12)
+            expected = [
+                (50, 0, 520, 520),
+                (250, 0, 2520, 2520),
+                (433, 2, 4350, 4350),
+                (493, 3, 4950, 4990),
+                (624, 6, 6260, 6300),
+                (755, 8, 7570, 7610),
+                (886, 10, 8880, 8920),
+                (1043, 11, 10450, 10450),
+            ]
+            start = 0
+            for end, n, float_ms, goal in expected:
+                for t in (start, end):
+                    length, x = r.choose(name, t)
+                    self.assertEqual(n, length)
+                    self.assertGreaterEqual(float_ms, 10 * t + 20)
+                    self.assertEqual(r.plans.first(x, base), (float_ms, goal))
+                    self.assertFalse(x.flags.writeable)
+                    self.assertTrue((x[: t + 2] == base[: t + 2]).all())
+                start = end + 1
+            self.assertEqual(r.choose(name, 1044), (12, None))
+        for args in (("p16", -1), ("p16", 1400), ("p16", True), ("hidden", 0)):
+            with self.assertRaises(ValueError):
+                r.choose(*args)
+
+    def test_exact_distances_have_separate_gate(self):
+        r = self.r
+        check = r.exact_errors
+        self.assertEqual(check([20.0] * 3, 2.0, 3), [])
+        self.assertIn("step_length", check([19.9999999], 1.99, 1))
+        self.assertIn("slip", check([20.0], 2.0000001, 1))
+        self.assertEqual(check([], 1.0, 0), [])
+        self.assertTrue(check([float("nan")], None, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()
