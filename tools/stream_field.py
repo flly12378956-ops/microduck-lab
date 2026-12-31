@@ -6,6 +6,7 @@ used in the 14 s simulator. The fresh test suites never read this module.
 """
 
 import argparse
+from bisect import bisect_right
 from collections import Counter, defaultdict
 import csv
 from dataclasses import asdict
@@ -99,6 +100,65 @@ def cross(traces):
     }
 
 
+def audit_fifo(samples, ticks, raw, origin):
+    """Cross-check the existing point estimates against validated S6 FIFO brackets."""
+    samples, ticks, raw = tuple(samples), tuple(ticks), tuple(raw)
+    report = timing.replay(samples, ticks)
+    if report["status"] != "OBSERVED":
+        return report  # Keep the original fault and counters.
+    require(
+        raw and len(samples) == len(raw) and origin == raw[0][1],
+        "FIFO 原点或行数不符。",
+    )
+    # S6 already checked the packet order, batch layout, chip deltas and derived CSV.
+    # The previous count query started no later than this packet became visible.
+    first = []
+    receipts = []
+    worst_delay, worst_age = 0, None
+    uncertain = None
+    for i, (s, r) in enumerate(zip(samples, raw, strict=True)):
+        seq, prior, start, counted, reading, done, _, index = r[:8]
+        require(
+            seq == s.seq == i
+            and origin <= prior <= start <= counted <= reading <= done
+            and prior - origin <= s.sample_ns <= counted - origin
+            and s.receive_ns == done - origin,
+            "FIFO 样本、可见区间或读取完成时刻不符。",
+        )
+        if i and index == 0:
+            previous = raw[i - 1]
+            require(
+                prior == previous[2] or prior >= previous[5],
+                "上次计数查询不能落在前一批读取事务中。",
+            )
+        first.append(prior - origin)
+        receipts.append(s.receive_ns)
+        delay = done - prior
+        worst_delay = max(worst_delay, delay)
+        if delay > 8 * timing.MS and uncertain is None:
+            uncertain = (s.receive_ns, "receive_delay_uncertain", i)
+
+    # As in timing.replay, an equal-time batch is fully visible at this wake.
+    for tick in ticks:
+        k = bisect_right(receipts, tick.when_ns) - 1
+        if k < 0:
+            continue
+        age = tick.when_ns - first[k]
+        worst_age = max(worst_age or 0, age)
+        if age > timing.PERIOD and (uncertain is None or tick.when_ns < uncertain[0]):
+            uncertain = (tick.when_ns, "sample_age_uncertain", k)
+    report.update(
+        max_receive_delay_upper_ms=worst_delay / timing.MS,
+        max_age_upper_ms=None if worst_age is None else worst_age / timing.MS,
+    )
+    if uncertain is not None:
+        at, reason, seq = uncertain
+        report.update(
+            status="RECHECK", fault=dict(at_ns=at, reason=reason, seq=seq, axis=None)
+        )
+    return report
+
+
 def _load(path, tmp, orient, demo):
     raw = field.back.readzip(path)
     h, data = field.back.validation(raw, allow_fixture=demo)
@@ -112,15 +172,17 @@ def _load(path, tmp, orient, demo):
     f = tmp / "estimated.csv"
     f.write_bytes(data)
     samples = list(timing.read_imu(f))
-    ticks = None
-    if not demo:
+    if demo:
+        # Fixtures use an unrelated test clock for the scheduler.
+        report = timing.replay(samples)
+    else:
         # Only the original simultaneous wake schedule. Never shift it for a pass.
         wake = tmp / "wake.csv"
         wake.write_bytes(raw["clock_with_imu.csv"])
         origin = h["imu"]["fifo_clock"]["origin_monotonic_ns"]
         ticks = list(timing.read_wakes(wake, origin))
-    # S6 fixtures use an unrelated test clock for the scheduler.
-    report = timing.replay(samples, ticks)
+        rows = field.back.csvrows(raw["imu_raw.csv"], field.duck.RAW)
+        report = audit_fifo(samples, ticks, rows, origin)
     out = np.array(
         [field.back.rotate(s.gyro_dps, orient) for s in samples], dtype=np.float64
     )
@@ -253,7 +315,8 @@ def assess(a):
         weight, z, metadata = inputs(base, Path(tmp), a.axes, a.demo)
     expected_origin = (
         ("synthetic_fixture", "synthetic_demo", "DEMO_ONLY")
-        if a.demo else ("stationary_archives", "unverified_manual", "RECORDED")
+        if a.demo
+        else ("stationary_archives", "unverified_manual", "RECORDED")
     )
     require(
         (metadata["source"], weight["source"], weight["status"]) == expected_origin,
@@ -290,7 +353,11 @@ def assess(a):
         print(info["status"], "只检查资料，未开始动力学模拟。请查看 report.json。")
         for label, item in metadata["timeline"].items():
             fault = item.get("fault")
-            print(label, item["status"], fault["reason"] if fault else item["planner_clock"])
+            print(
+                label,
+                item["status"],
+                fault["reason"] if fault else item["planner_clock"],
+            )
         return 0 if ready else 1
     signals = cross(z)
     # The checked bank is shared. Each row has a new runtime observer.
@@ -336,13 +403,13 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     action = p.add_mutually_exclusive_group(required=True)
     action.add_argument("--bank", type=Path)
-    action.add_argument("--check-only", action="store_true", help="只检查资料，不加载校准库或模拟。")
+    action.add_argument(
+        "--check-only", action="store_true", help="只检查资料，不加载校准库或模拟。"
+    )
     p.add_argument("--augment", type=Path)
     p.add_argument("--axes")
     p.add_argument("--scale-error-g", type=float)
-    p.add_argument(
-        "--policy", choices=[s for s in trial.SUPPORT if s != "assist"]
-    )
+    p.add_argument("--policy", choices=[s for s in trial.SUPPORT if s != "assist"])
     a = p.parse_args()
     try:
         return assess(a)

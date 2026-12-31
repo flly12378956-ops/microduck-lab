@@ -53,3 +53,5 @@ python -B -m tools.stream_review "$r/edges20" --pair "$r/edges" --out "$r/edges2
 | edges20 | `7d469385a3bcd9c122e767f3d2c90e509024237ee08af9394e184d930b5e7906` |
 
 任何一条未完成均要保留原始记录。先核对输入顺序、代码摘要和环境，再逐行比较。仿真程序不打开设备。
+
+另有 [72 次合成称重和静置陀螺交叉试验](field-m20.md)。其中 4 次足底扭转超限，同时存在[首包时钟问题](s6-fifo-bounds.md)。这组独立演练不能混入上面的成功次数。
