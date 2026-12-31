@@ -12,6 +12,8 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 ## 已拼装 · 第一次调试
 
+**第二版离线复算**　先读[结果、失败样本及复算命令](docs/stride-results-02.md)，下载[逐步对照页](docs/stride-lab-02.html)后用浏览器打开。可筛选 216 组固定动作、648 组反馈动作及 8 个示例。固定动作走满 184/216，反馈动作仍有 15 次饱和，长程走满 81/192。保留失败和提前收步记录，未开放实机动作。
+
 想在笔记本先看到结果，可以从[四个离线复算例子](docs/stride-visit.md)开始。首项直接重放两处旧故障，后面分别验证陀螺收步、84 步反馈和模拟视觉。下载 [HTML 结果页](docs/stride-lab.html) 后用浏览器打开，可逐步查看落脚距离和间隔。
 
 先断电核对 [F00A 的髋盘后螺头余量](docs/r2-m18-fit.md)。在电脑上可以复算 [M18 的 12 步与回收分支](docs/stride-recovery.md)、[84 步连续步行](docs/stride-distance.md)及[直行偏差](docs/stride-straight.md)，再查看 [100 Hz 主机计时](docs/release-clock.md)。这些实验分别检查动作、通信时序假设和几何。短收、保持、失败与完整步行分列，仿真不发送动作。
