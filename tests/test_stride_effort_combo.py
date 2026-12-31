@@ -79,3 +79,21 @@ class CombinedReferences(unittest.TestCase):
         np.testing.assert_allclose(counts, expected, rtol=0, atol=1e-12)
         with self.assertRaises(ValueError):
             effort_scan.reference("j3", 12, 1067)
+
+    def test_j4_only_changes_the_right_knee(self):
+        reference = mild.reference("j3")
+        table = effort_scan.reference("j4", 12)
+        self.assertEqual(
+            plans.digest(table),
+            "2519ea788330b8678df008896262a2304e77b95214f6384573f523ba58429214",
+        )
+        self.assertIs(plans.check(table), table)
+        self.assertFalse(table.flags.writeable)
+        expected = np.zeros_like(table)
+        expected[972:977, 8] = 2
+        expected[1093:1098, 8] = (-2, -3, -3, -3, -2)
+        counts = (table - reference) / plant.TICK
+        np.testing.assert_allclose(counts, expected, rtol=0, atol=1e-12)
+        np.testing.assert_array_equal(table[:972], reference[:972])
+        with self.assertRaises(ValueError):
+            effort_scan.reference("j4", 11, 1067)
