@@ -231,18 +231,34 @@ def single(index, entry, signals, weights, policy, bank, augment):
 
 def assess(a):
     base, out = field.locations(a.root, a.axes, a.out, a.demo)
-    require(
-        a.policy in trial.SUPPORT
-        and a.policy != "assist"
-        and (a.augment is not None) == (a.policy in trial.DUAL),
-        "请选择有保护的策略并配齐对应的校准库。",
-    )
+    checking = getattr(a, "check_only", False)
+    if checking:
+        require(
+            a.policy is None and a.bank is None and a.augment is None,
+            "仅检查资料时请移除 --policy、--bank 和 --augment。",
+        )
+    else:
+        require(
+            a.bank is not None
+            and a.policy in trial.SUPPORT
+            and a.policy != "assist"
+            and (a.augment is not None) == (a.policy in trial.DUAL),
+            "请选择有保护的策略并配齐对应的校准库。",
+        )
     require(
         (a.scale_error_g is None) == a.demo,
         "实测模式需要 --scale-error-g，演示模式请勿填入实测参数。",
     )
     with TemporaryDirectory() as tmp:
         weight, z, metadata = inputs(base, Path(tmp), a.axes, a.demo)
+    expected_origin = (
+        ("synthetic_fixture", "synthetic_demo", "DEMO_ONLY")
+        if a.demo else ("stationary_archives", "unverified_manual", "RECORDED")
+    )
+    require(
+        (metadata["source"], weight["source"], weight["status"]) == expected_origin,
+        "静置记录或称重来源与所选模式不一致。",
+    )
     margin = DEMO_ERROR_G if a.demo else a.scale_error_g
     weights = masses(weight, margin)
     info = dict(
@@ -259,11 +275,23 @@ def assess(a):
         expected=0,
         actual_timing_used_for_control=False,
     )
-    if not permitted(metadata, a.demo):
+    ready = permitted(metadata, a.demo)
+    if checking:
+        # The ordinary demo deliberately continues through a timing fault.
+        # Here a synthetic scheduler can never substantiate a recorded wake.
+        info.update(check_only=True, simulated_channel=None, simulated_send_ms=None)
+        ready = not a.demo and ready
+    if not ready or checking:
+        if ready:
+            cross(z)  # Check both lengths and the two independent injection windows.
+            info["status"] = "INPUTS_CHECKED"
         out.mkdir(parents=True, exist_ok=False)
         (out / "report.json").write_text(protocol.pack(info) + "\n", encoding="ascii")
-        print("RECHECK 静置时序未通过，未开始动力学模拟。请查看 report.json。")
-        return 1
+        print(info["status"], "只检查资料，未开始动力学模拟。请查看 report.json。")
+        for label, item in metadata["timeline"].items():
+            fault = item.get("fault")
+            print(label, item["status"], fault["reason"] if fault else item["planner_clock"])
+        return 0 if ready else 1
     signals = cross(z)
     # The checked bank is shared. Each row has a new runtime observer.
     trial.learn(a.bank, a.augment, trial.profile(a.policy))
@@ -301,17 +329,19 @@ def assess(a):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     group = p.add_mutually_exclusive_group(required=True)
     group.add_argument("--demo", action="store_true")
     group.add_argument("--root", type=Path)
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--bank", type=Path, required=True)
+    action = p.add_mutually_exclusive_group(required=True)
+    action.add_argument("--bank", type=Path)
+    action.add_argument("--check-only", action="store_true", help="只检查资料，不加载校准库或模拟。")
     p.add_argument("--augment", type=Path)
     p.add_argument("--axes")
     p.add_argument("--scale-error-g", type=float)
     p.add_argument(
-        "--policy", choices=[s for s in trial.SUPPORT if s != "assist"], required=True
+        "--policy", choices=[s for s in trial.SUPPORT if s != "assist"]
     )
     a = p.parse_args()
     try:

@@ -28,6 +28,20 @@ FILES = {
 }
 
 
+def _decode(content):
+    def unique(pairs):
+        obj = {}
+        for key, value in pairs:
+            d.check(key not in obj, "报告或清单中有重复字段。请使用原始 ZIP。")
+            obj[key] = value
+        return obj
+
+    def invalid(_):
+        raise d.Stop("报告或清单含非有限数值。")
+
+    return json.loads(content, object_pairs_hook=unique, parse_constant=invalid)
+
+
 def readzip(file):
     d.check(file.stat().st_size <= 24 * 1024**2, "ZIP 大小异常。")
     with zipfile.ZipFile(file) as z:
@@ -44,7 +58,7 @@ def readzip(file):
             "元数据异常。",
         )
         files = {k: z.read(k) for k in names}
-    want = json.loads(files.pop("sha256.json"))
+    want = _decode(files.pop("sha256.json"))
     d.check(
         {k: d.digest(b) for k, b in files.items()} == want, "数据内容校验失败，请从原机重新复制。"
     )
@@ -73,7 +87,7 @@ def compatible(a, b):
             isinstance(b, list) and len(a) == len(b) and all(compatible(x, y) for x, y in zip(a, b))
         )
     if isinstance(a, float):
-        return isinstance(b, (int, float)) and math.isclose(a, b, abs_tol=0.000002, rel_tol=1e-8)
+        return type(b) in (int, float) and math.isclose(a, b, abs_tol=0.000002, rel_tol=1e-8)
     return type(a) == type(b) and a == b
 
 
@@ -95,8 +109,49 @@ def tickscheck(raw, seconds):
     return t
 
 
+def _source(data, h, allow_fixture):
+    source = h["source"]
+    synthetic = source == "fixture"
+    if synthetic:
+        d.check(allow_fixture, "这是合成测试数据，不能当实机数据导入。")
+    else:
+        info = h["info"]
+        expected = "jetson-clock" if h["mode"] == "clock" else "jetson-i2c"
+        d.check(
+            source == expected
+            and isinstance(info, dict)
+            and all(isinstance(info.get(k), str) and info[k] for k in ("board", "kernel", "python"))
+            and d.jetson(info)
+            and not h.get("test_only")
+            and "emulat" not in info["board"].lower()
+            and all(info[k].lower() != "fixture" for k in ("kernel", "python")),
+            "来源、采集模式或板型不符。合成记录不能作为实测。",
+        )
+    # Never execute the report. Check only the S6.1 origin markers.
+    page = data.get("report.html")
+    d.check(
+        page
+        and ("合成自检样例 · 非实机记录".encode() in page) == synthetic
+        and data.get("README.txt", b"").startswith(f"Microduck S6 · {source}\n".encode()),
+        "缺少原始说明或报告，或来源标签不一致。请使用完整原包。",
+    )
+
+
+def _units(data, raw, mode):
+    # S6.1 writes one derived row per raw packet. Missing rows must not go unnoticed.
+    d.check("imu_units.csv" in data, "缺少单位换算表，请复查原包。")
+    rows = csv.reader(io.StringIO(data["imu_units.csv"].decode("utf-8-sig")), strict=True)
+    header = "seq receive_ms ax_g ay_g az_g gx_dps gy_dps gz_dps temp_c".split()
+    d.check(next(rows, None) == header, "单位换算表头不符。")
+    for i, sample in enumerate(raw):
+        t = "%.6f" % ((sample[5] - raw[0][1]) / 1e6)
+        expected = [str(i), t, *["%.9f" % v for v in d.signals(sample, mode)]]
+        d.check(next(rows, None) == expected, "单位换算表缺样或与原始数据不符。")
+    d.check(next(rows, None) is None, "单位换算表多出样本。")
+
+
 def validation(data, allow_fixture=False):
-    h = json.loads(data["report.json"])
+    h = _decode(data["report.json"])
     d.check(
         isinstance(h, dict) and h.get("version") == d.VERSION,
         "版本不对应。请用同一版的采集和复核程序。",
@@ -106,18 +161,13 @@ def validation(data, allow_fixture=False):
         and all(h.get(k) is None for k in ("servo_bus_ms", "encoder_ms", "frame_ms")),
         "发现采集范围外的声明。",
     )
-    if h.get("failure"):
+    if h["failure"] is not None:
         raise d.Stop("这是一份故障记录。请直接查看采集时生成的 HTML，保留原包。")
-    if h["source"] == "fixture":
-        d.check(allow_fixture, "这是合成测试数据，不能当实机数据导入。")
-    else:
-        d.check(
-            h["source"] in ("jetson-i2c", "jetson-clock") and d.jetson(h["info"]),
-            "不属于目标 Jetson，未纳入。",
-        )
+    _source(data, h, allow_fixture)
     if h["mass_g"] is not None:
         d.check(d.inrange(h["mass_g"], 500, 20000), "整机质量单位或数值异常。")
-    t = tickscheck(csvrows(data["clock_idle.csv"], d.TICKS), 30)
+    idle = csvrows(data["clock_idle.csv"], d.TICKS)
+    t = tickscheck(idle, 30)
     d.check(compatible(t, h["idle"]), "定时结果复核不一致。")
     d.check(h["mode"] in ("clock", "direct", "fifo"), "未知采集模式。")
     if h["mode"] == "clock":
@@ -137,10 +187,22 @@ def validation(data, allow_fixture=False):
     d.check(isinstance(sec, int) and 35 <= sec <= 60, "采集时长无效。")
     if h["mode"] == "fifo":
         d.check(dev.get("lost_counter_zero") is True, "芯片丢帧检查缺失。")
-    q = tickscheck(csvrows(data["clock_with_imu.csv"], d.TICKS), sec)
+    ticks = csvrows(data["clock_with_imu.csv"], d.TICKS)
+    q = tickscheck(ticks, sec)
     d.check(compatible(q, h["during"]), "同步定时复核不一致。")
+    if "fifo_start" in dev or "first_tick_deadline_ns" in dev:
+        d.check(
+            h["mode"] == "fifo"
+            and dev.get("fifo_start") == "immediate"
+            and type(dev.get("first_tick_deadline_ns")) is int
+            and dev["first_tick_deadline_ns"] == ticks[0][1],
+            "立即轮询的首拍与同步定时表不符。请检查是否混用其他轮次。",
+        )
     r = csvrows(data["imu_raw.csv"], d.RAW)
     metrics, est = d.analyse(r, h["mode"], sec)
+    if h["source"] != "fixture":
+        d.check(idle[-1][2] < min(ticks[0][1], r[0][1]), "空闲定时与采集时间重叠。")
+    _units(data, r, h["mode"])
     d.check(compatible(metrics, h["imu"]), "静态分析与原始值不符，请保留 ZIP 并核对版本。")
     d.check(est == data.get("imu_estimated.csv"), "重算的静置输入不同。")
     return h, est
