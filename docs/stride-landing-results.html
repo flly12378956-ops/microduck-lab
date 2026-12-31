@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Microduck R2 · 哪些改动有效</title>
+<style>
+:root{font:16px/1.68 system-ui,"Microsoft YaHei",sans-serif;color:#192e3b;background:#f5f5f0;--a:#006755;--r:#a22f22}*{box-sizing:border-box}
+body{max-width:1040px;margin:0 auto;padding:40px 28px 64px}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(30px,4.8vw,49px);letter-spacing:-.04em;line-height:1.23}h2{margin-top:33px;line-height:1.35;font-size:23px}b{font-weight:700}small,.dim{font-size:14px;color:#4a6170}header{border-top:4px solid #1b393f;padding-top:18px}
+.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--a);font-weight:700;font-size:14px;margin-bottom:20px}.bad{color:var(--r)}.ok{color:var(--a)}
+.intro{font-size:18px;max-width:850px}.s{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}.s div{background:white;padding:16px 18px;border-top:4px solid #a3aeb2}.s div:first-child{border-color:#00765f}.s div:last-child{border-color:#bb4435}.s strong{display:block;line-height:1.25;font-size:36px;font-variant-numeric:tabular-nums}
+.track{height:12px;background:#dbe1e3;display:flex;gap:0;margin:8px 0 12px}.track i:first-child{background:#00765f}.track i:nth-child(2){background:#d2a239}.track i:last-child{background:#bb4435}
+.note{background:#f6eada;padding:15px 19px;border-left:4px solid #b77627;margin:17px 0}.story{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.story article,details{background:white;padding:16px 19px}article h3{font-size:17px;margin:0 0 7px}article p{margin:0}table{width:100%;border-collapse:collapse;background:white;font-variant-numeric:tabular-nums;font-size:15px}th,td{padding:10px;border-bottom:1px solid #d9e1df;text-align:left}th{background:#203e46;color:#fff}td:last-child{font-weight:600}summary{cursor:pointer;font-weight:700}details{margin:10px 0}details[open] summary{margin-bottom:10px}ol{padding-left:22px}li{padding-bottom:6px}pre{background:#17323d;color:#effaf9;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}code{overflow-wrap:anywhere}small{display:block;margin:9px 0}footer{margin-top:24px;border-top:1px solid #bccdca;padding-top:16px}
+@media(max-width:750px){body{padding:22px 14px}.s{grid-template-columns:repeat(2,1fr)}.story{grid-template-columns:1fr}.s div{padding:10px 12px}.s strong{font-size:30px}h2{font-size:21px}thead{display:none}table,tr,tbody{display:block}tr{border-bottom:2px solid #d2dcd9;padding:6px 12px}td{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:4px 0;border:none}td:before{content:attr(data-k);color:#536874}td:first-child{font-weight:700}.intro{font-size:16px}article,pre{font-size:15px}}
+@media print{body{background:white;padding:0;font-size:11pt}article,tr,.s{break-inside:avoid}h2{break-after:avoid}details>*{display:block!important}}
+</style>
+<header><div class="top"><span>MICRODUCK　/　R2　/　M30 → M34</span><span class="bad">仅离线仿真 · 未放行真机</span></div>
+<h1>走完的有多少？哪些改动有效？</h1>
+<p class="intro">M32 在同批测试里比 M30 多完成 78 次。M33 降低了部分收步风险。M34 在新样本中没有多走完一次，也没有减少失败。当前不建议继续仅凭这套模拟输入调参。</p></header>
+<h2>最后一次独立检验　<span class="dim">648 条，54 个背景，每个背景 12 种组合</span></h2>
+<div class="s"><div><strong class="ok">179</strong>走完十二步 · 27.6%</div><div><strong>159</strong>提前收步 · 24.5%</div><div><strong>306</strong>保持不动 · 47.2%</div><div><strong class="bad">4</strong>失败 · 0.6%</div></div>
+<div class="track" aria-hidden="true"><i style="flex:179"></i><i style="flex:159"></i><i style="flex:306"></i><i style="flex:4"></i></div>
+<p>M33 与 M34 的每一条分类都相同。每条目标为交替走满 12 步，每步至少 20 mm，连续两次有效落脚间隔至多 700 ms。还须满足扭转 ≤0.50°、滑移 ≤2 mm、无力矩饱和、报警或提前退出，结束后稳定。提前收步和原地保持均不计为走完。</p>
+<p class="dim">在走完的 179 条中，最短单步 20.506 mm，最长间隔 670 ms，最大扭转约 0.4824°，最大滑移约 1.6704 mm。159 条收步中有 108 条走了两步，51 条走了四步。比例按全部 648 条计算，独立背景只有 54 个，无法推算真机成功率。</p>
+<div class="note"><b>新组的四次失败都在第 44 号背景。</b> 第 530、531、534 行在模拟电压系数 0.94、力矩系数 0.95 时，两步收回到 3.847 秒仍触及上限。第 533 行在两个系数均为 1 的条件下，六步收回扭转 0.567129°。它们均不经过 M34 修改的四步分支。</div>
+<h2>花时间做了什么</h2>
+<div class="story">
+<article><h3>01　更新模型和记录方式</h3><p>保留原 L04、R04，按 F00A、F00L、U09R、U10R 四个替换件更新模型。控制只使用时序及已经收到的陀螺数据。运动真值、足底受力、地面标签和未来采样仅用于评分或诊断。上身保持固定。</p></article>
+<article><h3>02　长距离测试有进步，仍会失败</h3><p>早期单独的 84 步对照中，加入陀螺反馈后，192 条里从 63 条增加到 81 条走满。追加的末步补偿在这批新输入上一次也未触发。该结果不能当成 M34 长距离验收。</p></article>
+<article><h3>03　增加走完次数的关键是 M32 的选路</h3><p>M30 在起步换重时修正俯仰，M31 延长了修正时间。M32 在 4.33 秒复核已有陀螺信号，只有估计负载、前移和残差同时较小时，才允许部分本来会提前停的样本继续。不改评分线。</p></article>
+<article><h3>04　M33 和 M34 主要处理提前停车</h3><p>M33 在 2.51 秒增加一次提前收步判断，并调整四步和六步回正。M34 把四步回正修正缩到 5.69 至 5.85 秒。正常十二步轨迹未变。新组 51 条四步收回里 6 条扭转略增、45 条不变，均未超限。</p></article>
+<article><h3>05　分清驱动不足与指令迟到</h3><p>把传感器采样、指令发送、接收和生效分开记录。分组变化质量、三轴重心、摩擦、时延、陀螺噪声、力矩和电压。保留旧回归与未通过行。日志复核通过仅说明记录与评分一致。</p></article>
+<article><h3>06　视觉与数据检查</h3><p>补了目标不明确、信息过期与重复输入时停止追踪的处理，检查视野盲区和标记投影，拦截不一致的 IMU 采集记录。没有接入真实摄像头，跟人、避障和语音控制均未实机验收。</p></article>
+</div>
+<h2>按相同输入对照</h2>
+<p>每格依次为 <b>走满 / 提前收步 / 保持 / 失败</b>。只横向比较同一行。不同组不能相加当作独立成功率。</p>
+<table><thead><tr><th>组别</th><th>M32</th><th>M33</th><th>M34</th><th>M34 重算</th></tr></thead><tbody>
+<tr><td data-k="组别">M34 新样本 · fresh</td><td data-k="M32">未运行</td><td data-k="M33">179 / 159 / 306 / 4</td><td data-k="M34">179 / 159 / 306 / 4</td><td data-k="M34 重算">648</td></tr>
+<tr><td data-k="组别">M33 原独立组 · independent</td><td data-k="M32">164 / 196 / 282 / 6</td><td data-k="M33">164 / 198 / 282 / 4</td><td data-k="M34">164 / 202 / 282 / 0</td><td data-k="M34 重算">44</td></tr>
+<tr><td data-k="组别">重点复查（重复） · priority</td><td data-k="M32">22 / 13 / 1 / 9</td><td data-k="M33">22 / 22 / 1 / 0</td><td data-k="M34">22 / 22 / 1 / 0</td><td data-k="M34 重算">45</td></tr>
+<tr><td data-k="组别">M32 原独立组 · unseen</td><td data-k="M32">194 / 145 / 306 / 3</td><td data-k="M33">194 / 148 / 306 / 0</td><td data-k="M34">194 / 148 / 306 / 0</td><td data-k="M34 重算">32</td></tr>
+<tr><td data-k="组别">开发回归 · development</td><td data-k="M32">272 / 174 / 198 / 4</td><td data-k="M33">272 / 178 / 198 / 0</td><td data-k="M34">272 / 178 / 198 / 0</td><td data-k="M34 重算">62</td></tr>
+<tr><td data-k="组别">M30 原独立组 · blind</td><td data-k="M32">198 / 197 / 252 / 1</td><td data-k="M33">198 / 198 / 252 / 0</td><td data-k="M34">198 / 198 / 252 / 0</td><td data-k="M34 重算">34</td></tr>
+<tr><td data-k="组别">历史回放 · reserve</td><td data-k="M32">370 / 127 / 258 / 1</td><td data-k="M33">370 / 128 / 258 / 0</td><td data-k="M34">370 / 128 / 258 / 0</td><td data-k="M34 重算">82</td></tr>
+<tr><td data-k="组别">前移压力 · challenge</td><td data-k="M32">230 / 82 / 12 / 0</td><td data-k="M33">230 / 82 / 12 / 0</td><td data-k="M34">230 / 82 / 12 / 0</td><td data-k="M34 重算">22</td></tr>
+<tr><td data-k="组别">极端驱动 · edge</td><td data-k="M32">169 / 30 / 69 / 92</td><td data-k="M33">169 / 30 / 69 / 92</td><td data-k="M34">169 / 30 / 69 / 92</td><td data-k="M34 重算">38</td></tr></tbody></table>
+<small>fresh 及 priority 的两版均从零积分。另七组只重算受更改影响的四步分支，其余逐条核对后复用。M34 共重算 1,007 条，包含重复复查。旧组六组与前轮独立组均已看过，不能当作 M34 的新证据。</small>
+<div class="note"><b>旧问题确实有改善。</b> 在 unseen 同批 648 条中，M30、M31、M32 分别走满 116、108、194 条。M33 把 45 条复查里原有的 9 次失败变成了提前收步。M34 将原 independent 组第 461、462、467、468 行的扭转由 0.64141° 降至 0.38745°，4 条均提前收步，完成数仍是 164。这四条来自同一背景。</div>
+<h2>真实机器还缺什么证据</h2>
+<p>极端组仍有 92/360 条触及驱动上限。F00A 附近原螺丝与右髋的标称间隙低至约 0.33 mm，小腿与脚部约 0.46 mm。只检查了选定轨迹和名义尺寸，未包含装配误差、线束与受载变形。</p>
+<ol><li>目前保持动力断开。先记录含电池整机克数、电池质量与实际安装位置，断电核查右髋螺丝和小腿脚部间隙、插头与线束。</li><li>单独核实静置 IMU、控制周期和通信时序。补齐可独立切断舵机动力的实体急停与防跌落支撑，再安排有人看护的独立台架测量。若没有这些条件，停在离线步骤。</li><li>后续用真实电压、载荷下驱动能力与延迟范围替换假设，再选全新输入检查两步和六步收回。严禁将仿真列号、位置计数或本包记录直接发给舵机。</li></ol>
+<h2>如何自己核对</h2>
+<p>只看结论到这里即可。要核对源数据，在完整包中打开 <code>examples/landing/B34fresh_direct/summary.json</code>。同目录的 <code>rows.jsonl</code> 从第 1 行计数。查 <code>arms.m34.outcome</code>，保留的 <code>physical.checks_pass</code> 仅用于旧四步协议。十二步须按十二步判据评估。</p>
+<details open><summary>原笔记本 · PowerShell 核对 17 份记录</summary>
+<p>把整个文件夹放到下载目录，保留目录名。以下命令使用已有的 Microduck-Ubuntu 环境，校验文件并复核统计，无需连接机器人。</p>
+<pre>wsl.exe -d Microduck-Ubuntu --cd "$HOME\Downloads\Microduck_R2_M34" -- bash ./lab review</pre>
+<p>看到“全部 17 份仿真记录复核一致”即核对完毕。若报告校验错误，停止并核对解压路径和文件内容，不要用改过的文件重新生成校验值。</p></details>
+<details><summary>可选 · 重算物理仿真</summary>
+<p>下列命令分别是 45 条重点复查、648 条新组复算。每次在 runs 下创建新目录。逐条从头积分两个方案，可能耗时较长。单纯查看结果不用运行。</p>
+<pre>wsl.exe -d Microduck-Ubuntu --cd "$HOME\Downloads\Microduck_R2_M34" -- bash ./lab priority
+wsl.exe -d Microduck-Ubuntu --cd "$HOME\Downloads\Microduck_R2_M34" -- bash ./lab fresh</pre>
+<p>在其他电脑上请阅读仓库 docs/stride-landing.md 与 docs/stride-engine.md。公开源码不含本机环境或原始实物资料。</p></details>
+<footer><small>算法冻结版本 f230290 · 评分沿用 docs/stride-protocol.md · MuJoCo 3.10.0 · 固定上身 · 14 秒单段 · 0.5 ms 积分 · 合成校准 · 未接入任何实机设备</small></footer>
+</html>

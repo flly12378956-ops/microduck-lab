@@ -12,6 +12,8 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 ## 已拼装 · 第一次调试
 
+**R2 最新步态复核**　[结果页](docs/stride-landing-results.html) · [M33 与 M34 的记录、失败行和复算命令](docs/stride-landing.md)。最后 648 条新输入中，两版都走满 179 条、提前收步 159 条、保持 306 条、失败 4 条。修复旧组的四步扭转没有提高新组走完率。暂不放行真机运动。
+
 **M30、M31、M32 对照**　[逐步查看 3,420 条仿真记录](docs/stride-hold-lab.html) · [结果、退步案例和复算命令](docs/stride-pitch-hold.md)。独立检验 648 条中，完整通过从 116 条升至 194 条，另有 145 条提前收步、306 条保持、3 条失败。旧组还出现了新增失败。仅供离线研究，未放行实机运动。
 
 **M29 与 M30 配对复核**　[全部 2,736 条的逐步对照](docs/stride-pitch-window.html) · [复算和失败记录](docs/stride-pitch-window.md)。独立输入由 96/648 提高到 114/648 完整通过。极端输入新增 16 次脚掌扭转超限，另有一次前移收步饱和。尚未达到稳定行走条件。
