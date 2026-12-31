@@ -157,7 +157,10 @@ def main():
         sources["sim/" + file] = sha256(
             (Path(__file__).parent / file).read_bytes()
         ).hexdigest()
-    if a.plan == "m17b":
+    if a.plan == "m18":
+        source = Path(__file__).with_name("stride_active.py")
+        sources["sim/stride_active.py"] = sha256(source.read_bytes()).hexdigest()
+    if a.plan in ("m17b", "m18"):
         source = Path(__file__).with_name("stride_margin.py")
         sources["sim/stride_margin.py"] = sha256(source.read_bytes()).hexdigest()
     meta = dict(

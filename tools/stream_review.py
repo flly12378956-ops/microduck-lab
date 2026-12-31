@@ -31,7 +31,7 @@ def forward_check(sw, samples, *, policy="s42"):
     require((x is not None) == expected, "longitudinal check missing or spurious")
     if x is not None:
         require(type(x) in (int, float) and np.isfinite(x), "longitudinal diagnostic")
-    limit = {"s42": 1.0, "s43": 0.8, "m17b": 0.8}[policy]
+    limit = {"s42": 1.0, "s43": 0.8, "m17b": 0.8, "m18": 0.8}[policy]
     refused = x is not None and abs(x) > limit
     require(
         (reason == "longitudinal_fit") == refused
@@ -340,7 +340,22 @@ def verified(folder):
         ),  # 16d4602
     }
     stamp = sha256(protocol.pack(header["sources"]).encode()).hexdigest()
-    if not mixed and policy in previous.get(stamp, ()):
+    # Exact source bundles predating M18. These support paired drive logs.
+    before_active = {
+        "f6b8c1f0ff1e0c2daabe8172e28ef09639bfd1917c900303400a39d285f372e4": ("m17b",),
+        "59f3ca898e0930f146b02f324d6812918a18e2bc1a76c888483a6873ef115d22": ("m17b",),
+        "8b3bca33db0411ba4667982e529be2fac6e8e9c4dbe8faa654abeebc953df4e2": ("m17b_open",),
+        "7a86672ca6db38ed71c4479deb7dd541e06bca4ef076be9b7e07ec38b71b2e37": ("m17b_open",),
+        "89e545802015da84ceaf1e0e499b4b16cacc0a3205ccae23beb889675afd434c": legacy_local,
+        "940d6039b1fd71f84a7a33ee2e6d058f2b4aa208735f83c414e717cef93d2e90": legacy_local,
+        "48d5e5171be9acfdce427cd8be5dd64140356050574e955da38d02750c52d2c7": legacy_support,
+        "49c438a6ac1c59eb688b6fcbd46af44e3aff57ced787761b95968984f36fb847": legacy_support,
+        "c530ed9448bad4a139e2b0183aab3e4a9f318869a2058d421e9fd7ecd41deea0": legacy_base,
+        "1734f3055d41793a417a4df41a0beba45771fd972bb2ba47229b9d2ac6b838db": legacy_base,
+    }
+    if policy in before_active.get(stamp, ()) or (
+        not mixed and policy in previous.get(stamp, ())
+    ):
         expected["sources"] = header["sources"]
     require(
         protocol.pack(header) == protocol.pack(expected),

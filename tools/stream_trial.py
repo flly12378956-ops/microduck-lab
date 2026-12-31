@@ -30,8 +30,8 @@ S43_BANK = "ac05db8aa84a8f6daf93b57a804bbfb86e6691bbac991c86023853b1fa9b922b"
 S43_AUG = "45aaa7b8cf29133e3ce328bb5510d78b7578fc86b2f5d88766912987c7611d35"
 M17B_BANK = "860543677e2871611bab39ba6e4700ae98e580cc20094c472b6e4ac4ac72bda5"
 M17B_AUG = "8059fc8a5d1b5d5ff2098adf9e8d3393a9cbb306cf65464dee841d645720fd7f"
-LOCAL = ("s42", "s43", "m17b")
-OPEN = ("open", "s40_open", "s42_open", "s43_open", "m17b_open")
+LOCAL = ("s42", "s43", "m17b", "m18")
+OPEN = ("open", "s40_open", "s42_open", "s43_open", "m17b_open", "m18_open")
 POLICIES = dispatch.MODES + OPEN + ("assist", "s40", "s40d", *LOCAL)
 DUAL = ("pair", "assist", "s40d", *LOCAL)
 SUPPORT = ("assist", "s40", "s40d", *LOCAL)
@@ -41,6 +41,7 @@ BANKS = {
     "s42": S41_BANK,
     "s43": S43_BANK,
     "m17b": M17B_BANK,
+    "m18": "4c40493db87ddfcf6fc9f66d4aa5267d7454cf14c8f79f83a873b10795c59baf",
 }
 AUXILIARY = {
     "e3": AUGMENT,
@@ -48,6 +49,7 @@ AUXILIARY = {
     "s42": S41_AUG,
     "s43": S43_AUG,
     "m17b": M17B_AUG,
+    "m18": "57eea0e6baa7e5dc61543a2300070f18beef1ab96c1429fe4942149f48f33cb8",
 }
 FILES = (
     "sim/stride_fast.py",
@@ -73,7 +75,9 @@ def sources(policy="base"):
     extra = ("sim/stride_assist.py",) if policy in SUPPORT else ()
     if policy in LOCAL:
         extra += ("sim/stride_local.py",)
-    if policy in ("m17b", "m17b_open"):
+    if policy in ("m18", "m18_open"):
+        extra += ("sim/stride_active.py",)
+    if policy in ("m17b", "m17b_open", "m18", "m18_open"):
         extra += ("sim/stride_margin.py",)
     for name in (*FILES, *stride_run.FILES, *extra):
         out[name] = sha256((protocol.ROOT / name).read_bytes()).hexdigest()
@@ -308,7 +312,11 @@ def controller(policy, bank, augment, stats):
         from sim import stride_local as local
 
         prior, forward = local_prior(bank, augment, plan)
-        if policy == "m17b":
+        if policy == "m18":
+            from sim.stride_active import M18
+
+            model = M18
+        elif policy == "m17b":
             from sim.stride_margin import M17B
 
             model = M17B
