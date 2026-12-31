@@ -423,8 +423,36 @@ def verified(folder):
         "d83b7e579eb85147e6dbc77a763db9b7944985ca5eb31f0fdde2be154dec879c": ("m20",),
         "b36340319e63dd240795bdf19f11bc00ae1f0fe44e4dd9638529304a84f50b2c": ("m20",),
     }
+    # Entire M21 ablation bundles before enabling its own reference fit.
+    before_refit = {
+        "e35764430ac8d75013c3b84b99333de216118b61424c340c6243e6ae24435a27": legacy_base,
+        "20669168f7fb45d25c9a4a9939ec4a71b545d28d93ca2aa604f8ab4ead5f474f": legacy_base,
+        "4287e312aafbddfa28dffece2f9085ff2f4d9cb142f267ca5650c48bd7b7c73e": ("m17b_open",),
+        "2545cb3992cfa839d902af06c927551f66ce3498957c5bf08504c496d81a9675": ("m17b_open",),
+        "e98d1da3ebda6afd50aacdc657a0fd10e5efa120dcf4759b3b7157ac31756a23": ("m18_open",),
+        "93395f1ec38e61c5074c0fc670c0eb8d42d30df67e89c7dbc752db378ce6b78d": ("m18_open",),
+        "2dee99552f3f0f033ac93e5fa6c94c397c585709ecea06ef6d2f9b9790fdb2c9": legacy_support,
+        "2693f47a087a3f6ed109832a311cef36d579448e71b260279f054aae8211fa76": legacy_support,
+        "45c943a870fb1c9667bddd69b28397becb9cacf17f4c6197d0cae0808000370b": legacy_local,
+        "cc40e766fdc85cbda802ec56ce5b3753b0fd0afb80f04dc25d82923157451730": legacy_local,
+        "e4cda9aff870b35e6d685c7b5fc7faf1a6ffdb79b6574de75b267a07fd0d1b20": ("m17b",),
+        "d5e094c68365e30d8702921843a9464d0993dd946512caa5bf46f410f630f0ba": ("m17b",),
+        "79bb7f79b2beb5497c83b1d2b8756064456f52402ed5081fcf90afd3c1bd26c9": ("m18",),
+        "f895d3ed880f3e94a27a544bcd818b910ab7734b907f756623262bc0725b0135": ("m18",),
+        "a526a7978eafa2ec499d998eba9c4a6ed2d672cedbfb3f5314730a6e27f78002": ("m19",),
+        "b5deb0a1c9c4abccf7c4c7386796bfa5f2881cd0c5fc9b91e1a8fb8bede0263d": ("m19",),
+        "674dbce2273fe0ee1ba905a6c8b57916097be4f1d023676f92b666b169f4c2b9": ("m20",),
+        "c4ada8ff2d0e10026da89cd00f5c8a46db621e053bd6862d83f5c0c507ea5a4a": ("m20",),
+        "349a0f95e0444b771e6b9cb4a56aba0fe5f9cf472830762d60ec5ae365c4b78e": ("m20f",),
+        "908b3d40aec870725691da9851eb917e0f10493db1e0da86da7c868604da828a": ("m20f",),
+        "994f26ff561f1be4ac2ffeca669de7b294f0d5fe44fa39c2bb4953c9076bdc6e": ("m21",),
+        "99fe59f2a6a01ee1a8136e1d2ba33383adc87b1ee94ba019ec06269ad18c13a9": ("m21",),
+        "5784bb8b8af2c15c713e87887ee4b3dc78ef26dd294670e01e4455400002f313": ("m21f",),
+        "ef79e7fea9c550e3ba2ad905a8dcb1f6d9038399f9f65b1d477440553e13897e": ("m21f",),
+    }
     if (
-        policy in before_relief.get(stamp, ())
+        policy in before_refit.get(stamp, ())
+        or policy in before_relief.get(stamp, ())
         or policy in before_brake.get(stamp, ())
         or policy in before_opening.get(stamp, ())
         or policy in before_active.get(stamp, ())

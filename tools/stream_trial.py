@@ -30,7 +30,8 @@ S43_BANK = "ac05db8aa84a8f6daf93b57a804bbfb86e6691bbac991c86023853b1fa9b922b"
 S43_AUG = "45aaa7b8cf29133e3ce328bb5510d78b7578fc86b2f5d88766912987c7611d35"
 M17B_BANK = "860543677e2871611bab39ba6e4700ae98e580cc20094c472b6e4ac4ac72bda5"
 M17B_AUG = "8059fc8a5d1b5d5ff2098adf9e8d3393a9cbb306cf65464dee841d645720fd7f"
-RELIEF = ("m21", "m21f")
+REFIT = ("m22", "m22f")
+RELIEF = ("m21", "m21f", *REFIT)
 BRAKE = ("m20", "m20f", *RELIEF)
 LOCAL = ("s42", "s43", "m17b", "m18", "m19", *BRAKE)
 OPEN = ("open", "s40_open", "s42_open", "s43_open", "m17b_open", "m18_open")
@@ -44,6 +45,7 @@ BANKS = {
     "s43": S43_BANK,
     "m17b": M17B_BANK,
     "m18": "4c40493db87ddfcf6fc9f66d4aa5267d7454cf14c8f79f83a873b10795c59baf",
+    "m21": "e0a4432cc78b80360979677312a37e6d8576c17af8ceb65042ff81d335062dbc",
 }
 AUXILIARY = {
     "e3": AUGMENT,
@@ -52,6 +54,7 @@ AUXILIARY = {
     "s43": S43_AUG,
     "m17b": M17B_AUG,
     "m18": "57eea0e6baa7e5dc61543a2300070f18beef1ab96c1429fe4942149f48f33cb8",
+    "m21": "392e5358e202a5dcca9fa19f4fdb787e2914cebf07a00e07ff94676fa4498d9c",
 }
 FILES = (
     "sim/stride_fast.py",
@@ -67,6 +70,8 @@ FILES = (
 def profile(policy):
     if policy not in POLICIES:
         raise ValueError("unknown policy")
+    if policy in REFIT:
+        return "m21"
     if policy in ("m19", *BRAKE):
         # Calibration profile. M21's executed motion differs after 5.74 s.
         return "m18"
@@ -89,7 +94,7 @@ def sources(policy="base"):
     extra = ("sim/stride_assist.py",) if policy in SUPPORT else ()
     if policy in LOCAL:
         extra += ("sim/stride_local.py",)
-    if policy in ("m20f", "m21f"):
+    if policy in ("m20f", "m21f", "m22f"):
         extra += ("sim/stride_fusion.py",)
     if policy in RELIEF:
         extra += ("sim/stride_relief.py",)
@@ -167,7 +172,7 @@ def manifest(policy, families, groups, workers, *, mixed_drive=False):
 def primary(bank, plan):
     if plan not in BANKS:
         raise ValueError("unknown calibration profile")
-    w = routes.plan(plan, 12)
+    w = stride_aug.reference(plan)
     curves, ids = stride_bank.read(bank, w)
     if stride_bank.signature(w, curves, ids) != BANKS[plan]:
         raise ValueError("unexpected primary calibration")
@@ -178,7 +183,9 @@ def primary(bank, plan):
 def secondary(augment, plan):
     # S42 changes the short returns only. Reuse the original S41 fits.
     source = "s41" if plan == "s42" else plan
-    if plans.digest(routes.plan(source, 12)) != plans.digest(routes.plan(plan, 12)):
+    if plans.digest(stride_aug.reference(source)) != plans.digest(
+        stride_aug.reference(plan)
+    ):
         raise ValueError("calibration path mismatch")
     a, code = stride_aug.read(augment, source)
     if code != AUXILIARY[plan]:
@@ -338,7 +345,7 @@ def controller(policy, bank, augment, stats):
             from sim.stride_relief import M21
 
             model = M21
-            if policy == "m21f":
+            if policy in ("m21f", "m22f"):
                 from sim.stride_fusion import M20F
 
                 class M21F(M21, M20F):

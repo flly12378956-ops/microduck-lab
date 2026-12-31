@@ -17,6 +17,15 @@ SEED = 58096717
 ROWS = 1296
 
 
+def reference(plan):
+    """Select a calibration motion, independently of the decision policy."""
+    if plan == "m21":
+        from sim import stride_relief
+
+        return stride_relief.motion(12)
+    return routes.plan(plan, 12)
+
+
 def grid(first=False):
     if first:
         yield from base.grid()
@@ -56,7 +65,7 @@ def signature(plan, ids, curves):
     ):
         raise ValueError("invalid selection")
     h = sha256(b"md-aug-1")
-    h.update(routes.plans.digest(routes.plan(plan, 12)).encode("ascii"))
+    h.update(routes.plans.digest(reference(plan)).encode("ascii"))
     h.update(protocol.pack([r.case for r in grid()]).encode("ascii"))
     h.update(ids.astype("<i8").tobytes())
     h.update(curves.astype("<f8").tobytes())
@@ -81,7 +90,7 @@ def check_rows(inputs, rows, ids, curves):
 def single(run, *, plan):
     if run.name not in ("fit", "augment") or "seed" in run.case:
         raise ValueError("calibration rows only")
-    w = routes.plan(plan, 12)
+    w = reference(plan)
     zeros = np.zeros((1400, 3))
     trial = fast.rollout(run, score.Fixed(w), zeros, zeros, "r2")
     v = score.motion(trial, 12)
@@ -102,7 +111,7 @@ def single(run, *, plan):
 
 def stamp_for(name, ids, curves, first):
     if first:
-        return base.signature(routes.plan(name, 12), curves, ids)
+        return base.signature(reference(name), curves, ids)
     return signature(name, ids, curves)
 
 
@@ -114,7 +123,7 @@ def read(folder, profile, *, first=False):
         or head["hardware_output"] is not False
         or head["authorizes_motion"] is not False
         or head["seed"] != (cases.FIT_SEED if first else SEED)
-        or head["reference"] != routes.plans.digest(routes.plan(profile, 12))
+        or head["reference"] != routes.plans.digest(reference(profile))
     ):
         raise ValueError("unexpected input")
     with np.load(folder / "bank.npz", allow_pickle=False) as f:
@@ -132,7 +141,7 @@ def read(folder, profile, *, first=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--plan", required=True, choices=routes.PROFILES)
+    p.add_argument("--plan", required=True, choices=(*routes.PROFILES, "m21"))
     p.add_argument("--out", type=Path, required=True)
     p.add_argument(
         "--first",
@@ -157,10 +166,14 @@ def main():
         sources["sim/" + file] = sha256(
             (Path(__file__).parent / file).read_bytes()
         ).hexdigest()
-    if a.plan == "m18":
+    if a.plan == "m21":
+        for file in ("stride_relief.py", "stride_brake.py", "stride_opening.py"):
+            source = Path(__file__).with_name(file)
+            sources["sim/" + file] = sha256(source.read_bytes()).hexdigest()
+    if a.plan in ("m18", "m21"):
         source = Path(__file__).with_name("stride_active.py")
         sources["sim/stride_active.py"] = sha256(source.read_bytes()).hexdigest()
-    if a.plan in ("m17b", "m18"):
+    if a.plan in ("m17b", "m18", "m21"):
         source = Path(__file__).with_name("stride_margin.py")
         sources["sim/stride_margin.py"] = sha256(source.read_bytes()).hexdigest()
     meta = dict(
@@ -175,7 +188,7 @@ def main():
         numpy=np.__version__,
         mujoco=fast.mj.__version__,
         workers=a.workers,
-        reference=routes.plans.digest(routes.plan(a.plan, 12)),
+        reference=routes.plans.digest(reference(a.plan)),
     )
     curves = []
     ids = []

@@ -32,8 +32,21 @@ class ScreenTests(unittest.TestCase):
 
     def test_equal_limits_and_boundary_crossings(self):
         s = self.scorer
-        for n in [0, 2, 3, 4, 6, 8, 10, 11, 12]:
+        for n in [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]:
             self.assertEqual(s.reasons(self.example(n), n), [])
+        for n in [5, 7, 9]:
+            for key, value in (
+                ("steps_mm", [19.99999] * n),
+                ("intervals_ms", [701] * (n - 1)),
+                ("peak_twist_deg", 0.500001),
+                ("peak_slip_mm", 2.00001),
+                ("saturation_substeps", 1),
+                ("sides", "L" * n),
+            ):
+                self.assertTrue(s.reasons(dict(self.example(n), **{key: value}), n))
+        for invalid in (1, False, 13, 5.0):
+            with self.assertRaises(ValueError):
+                s.reasons(self.example(), invalid)
         r = self.example()
         for name, bad in (
             ("warnings", 1),
