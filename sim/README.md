@@ -1,5 +1,7 @@
 # 足底接触仿真与反馈试验
 
+新对照可按问题选择。[力矩余量和陀螺时序](../docs/stride-margin.md)解释为什么等到超限后再收步可能太迟。[100 Hz 目标调整](../docs/stride-host.md)和[200 Hz 插值与主机等待](../docs/stride-rate.md)保留了未改善的试验。没有实机数据时可以先做[资料预检演练](../docs/stream-ingress.md)。
+
 本轮复算入口为[连续 84 步和因素对照](../docs/stride-distance.md)、[S43 保护回放](../docs/stream-s43.md)、[发送抖动](../docs/stride-jitter.md)和[髋部与双脚间隙](../docs/r2-s43-clearance.md)。长程实验仅评估物理轨迹。主动预警和缩短动作仍以 14 秒的短程协议单独检查。
 
 已安装四件 R2 改件时，先读[十二步和数据时序测试](../docs/stream-protocol.md)、[无设备的并行复算](../docs/stride-engine.md)及[机身质量假设](../docs/r2-inertia.md)。下面的初始示例保留历史四步判据。
