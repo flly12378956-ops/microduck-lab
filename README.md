@@ -12,6 +12,8 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 ## 已拼装 · 第一次调试
 
+**M29 与 M30 配对复核**　[全部 2,736 条的逐步对照](docs/stride-pitch-window.html) · [复算和失败记录](docs/stride-pitch-window.md)。独立输入由 96/648 提高到 114/648 完整通过。极端输入新增 16 次脚掌扭转超限，另有一次前移收步饱和。尚未达到稳定行走条件。
+
 **第二版离线复算**　先读[结果、失败样本及复算命令](docs/stride-results-02.md)，下载[逐步对照页](docs/stride-lab-02.html)后用浏览器打开。可筛选 216 组固定动作、648 组反馈动作及 8 个示例。固定动作走满 184/216，反馈动作仍有 15 次饱和，长程走满 81/192。保留失败和提前收步记录，未开放实机动作。
 
 想在笔记本先看到结果，可以从[四个离线复算例子](docs/stride-visit.md)开始。首项直接重放两处旧故障，后面分别验证陀螺收步、84 步反馈和模拟视觉。下载 [HTML 结果页](docs/stride-lab.html) 后用浏览器打开，可逐步查看落脚距离和间隔。
