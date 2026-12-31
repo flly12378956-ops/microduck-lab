@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Microduck R2 · 步态实验台</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:18px}
+:root{--ink:#112d36;--muted:#526971;--teal:#057667;--light:#dcf1e8;--red:#a33628;--amber:#975007;--bg:#f3f6f3;--line:#d8e2de}
+body{background:var(--bg);margin:0;color:var(--ink);font:16px/1.7 "Microsoft YaHei UI","PingFang SC",sans-serif}
+a{color:#066b61;font-weight:650;text-underline-offset:4px}
+header,main,footer{width:min(1110px,93%);margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:22px 0}
+.logo{font-weight:850;font-size:18px;letter-spacing:.03em;display:flex;gap:10px;align-items:center}
+.logo i{display:inline-block;width:18px;height:18px;border-radius:5px;background:var(--teal);box-shadow:inset 0 -5px 0 #f7bc58}
+nav{display:flex;flex-wrap:wrap;gap:16px}nav a{font-size:14px;text-decoration:none}
+main{display:grid;gap:18px}
+section,.intro{padding:clamp(18px,3.4vw,38px);border:1px solid var(--line);border-radius:22px;background:white;min-width:0}
+.intro{background:#0e353a;color:#f6fffa;position:relative;overflow:hidden;border:0;display:grid;grid-template-columns:1.9fr 1fr;gap:28px}
+.intro p{color:#d2e7e4;max-width:680px;font-size:16px}
+.kicker,.eyebrow{font-weight:750;letter-spacing:.09em;color:#71e5c9;font-size:13px}
+.eyebrow{color:var(--teal)}
+h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(27px,4.2vw,45px);line-height:1.24;letter-spacing:-.03em;margin:12px 0 16px}
+h2{font-size:clamp(22px,2.6vw,29px);line-height:1.3;margin:5px 0 14px}h3{font-size:18px}
+p:last-child{margin-bottom:0}p{max-width:860px}
+.btn,button{cursor:pointer;background:#fff;border:1px solid #c8dbd3;color:var(--ink);font:inherit;font-size:15px;font-weight:700;padding:9px 16px;border-radius:10px;text-decoration:none;display:inline-block}
+.btn{background:#f9c05b;color:#143338;border:0;margin-top:10px}
+button[aria-pressed=true]{background:#0b665e;color:#fff;border-color:#0b665e}
+button:hover,.btn:hover{box-shadow:0 0 0 3px #0c8f7f35}
+:focus-visible{outline:3px solid #ef9012;outline-offset:3px}
+.dial{align-self:center;padding:8px 10px;border-left:1px solid #386067;text-align:center}
+.dial .big{font-size:54px;font-weight:800;color:#99efd6;letter-spacing:-2px;line-height:1.3}
+.dial div:last-child{color:#cbe5de;font-size:14px}
+.alert{padding:15px 22px;border-left:5px solid #d58116;background:#fff4df;color:#673b0e;border-radius:10px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.tile{padding:18px;background:#f4f8f6;border-radius:14px;min-width:0}
+.tile strong{display:block;font-size:26px;line-height:1.5;font-variant-numeric:tabular-nums}
+.small,.muted,small{font-size:14px;color:var(--muted)}
+.controls,.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar{justify-content:space-between;margin:18px 0 12px}
+#chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;min-height:180px;align-items:end;margin:20px 0 8px}
+#chart button{display:grid;gap:2px;align-items:end;justify-items:center;border:1px solid transparent;padding:6px 1px;width:100%;font:600 14px/1.6 ui-monospace,monospace;color:var(--ink)}
+#chart button i{border-radius:6px 6px 1px 1px;background:#58ab99;width:min(70%,36px);display:block;min-height:2px}
+#chart button:nth-child(2n) i{background:#78a5bf}
+#chart button[aria-pressed=true]{border-color:#86b1ae;background:#eaf5ef}
+#chart button[aria-pressed=true] i{background:#0e4947}
+#chart button em{font:500 12px/1.7 sans-serif;color:var(--muted)}
+#readout{font-weight:700;background:#e5f3ed;padding:12px 15px;border-radius:10px}
+.legend{display:flex;gap:13px;flex-wrap:wrap;font-size:14px;margin-bottom:12px}.legend b{font-size:20px;vertical-align:middle}
+.green{color:var(--teal)}.amber{color:var(--amber)}.red{color:var(--red)}
+.stack{height:14px;display:flex;overflow:hidden;border-radius:4px;gap:1px;margin:4px 0 15px}
+.stack i{background:var(--teal)}.stack i:nth-child(2){background:#e3a445}.stack i:nth-child(3){background:#9eb3b9}.stack i:nth-child(4){background:#ca5143}
+.stackrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;font-size:15px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin:12px 0}
+th,td{text-align:left;padding:12px;border-bottom:1px solid #dce6e2;vertical-align:top}
+th{font-size:14px;background:#f0f5f2}
+td{font-size:15px}tr:last-child td{border-bottom:none}
+.runs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.run{border:1px solid var(--line);padding:18px;border-radius:16px;min-width:0;display:flex;flex-direction:column}
+.run h3{display:flex;gap:8px;align-items:center}
+.run h3 span{border-radius:7px;color:#fff;background:var(--teal);padding:0 7px;font-size:15px}
+.run p{font-size:15px}.run p:last-child{margin:0}
+.cmd{margin-top:auto;border-radius:11px;background:#102f37;padding:14px 14px 12px;color:#e1f6f2}
+.cmd code{display:block;background:none;color:inherit;padding:0;overflow-wrap:anywhere;line-height:1.65;white-space:pre-wrap}
+.cmd button{font-size:13px;padding:5px 11px;background:#23505a;color:white;border-color:#508b90;margin-top:12px}
+code{font:14px/1.5 Consolas,ui-monospace,monospace;background:#eff5f1;padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
+details{margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:700}
+details p{margin:10px 0}ol,ul{padding-left:1.5em;margin:8px 0 15px}li{margin:7px 0}
+footer{padding:20px 0 36px;color:var(--muted);font-size:14px}
+@media(max-width:760px){header{flex-direction:column;align-items:start;padding:14px 0}nav{gap:12px}nav a{font-size:13px}main{gap:12px}
+.intro,.grid,.runs{grid-template-columns:1fr}.grid{gap:9px}.intro{gap:15px}.dial{border-left:0;border-top:1px solid #386067;text-align:left;padding:10px 0 0}.dial .big{font-size:31px}
+#chart{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:13px}#chart button{font-size:12px}#chart button em{font-size:11px}
+#chart button i{max-width:25px}table,tbody,tr,td{display:block}thead{display:none}tr{margin:14px 0 18px;border-bottom:1px solid #bacdc5;padding-bottom:6px}td{border:none;font-size:14px;padding:3px 0;overflow-wrap:anywhere}td:before{content:attr(data-label) "  ";color:var(--muted);padding-right:8px}td:first-child{font-weight:800;font-size:16px}td:first-child:before{content:none}.controls button{padding:8px 12px}.tile{padding:14px}}
+@media print{body{background:#fff}header nav,.btn,.cmd button{display:none}header,main,footer{width:100%}.intro{display:block;background:#fff;color:var(--ink)}.intro p,.intro .kicker,.dial .big,.dial div:last-child{color:var(--ink)}.dial{text-align:left;border:none}.grid{grid-template-columns:repeat(3,1fr)}.runs{grid-template-columns:1fr}.tile,.run,table,tr{break-inside:avoid}.cmd{background:#fff;color:var(--ink);border:1px solid #ddd}section,.intro{padding:15px}.stack,#chart{print-color-adjust:exact}}
+</style></head>
+<body>
+<header><div class="logo"><i></i> Microduck <span class="muted">R2 / 26</span></div><nav><a href="#start">照着复算</a><a href="#steps">看每一步</a><a href="#compare">读结果</a><a href="#next">下一步</a></nav></header>
+<main>
+<div class="intro">
+<div><div class="kicker">MICRODUCK LAB　/　离线步态实验</div>
+<h1>先复现问题，<br>再看机器鸭能走多远</h1>
+<p>用同一组输入对照旧版与新版。先看膝关节饱和和脚底扭转，再试十二步、八十四步和视觉跟随。只需要笔记本。</p>
+<a class="btn" href="#start">开始第一个实验 ↓</a></div>
+<div class="dial"><div>标称仿真走满十二步</div><div class="big">72 / 72</div><div>最短步长 20.41 mm<br>最长落脚间隔 668 ms<br>14 秒内含预备和收尾</div></div></div>
+<div class="alert"><b>保持整机断电。</b> 这些程序只读离线数据，不接串口、摄像头或 Jetson。虚拟传感器、固定头部与估算质量不能代替实物。即使演练通过，也不能把仿真关节序号和位置计数发给舵机。</div>
+<section id="start">
+<div class="eyebrow">01　操作</div><h2>在这台 Windows 笔记本上复算</h2>
+<ol>
+<li>已收到文件夹时直接使用。收到 ZIP 时先解压到用户的<b>下载</b>文件夹。打开 <code>Microduck_R2_Stride</code>，应能直接看到 <code>lab</code>、<code>calibration</code> 和 <code>00_START.html</code>。不要在压缩包里运行。</li>
+<li>按 <b>Win + X</b>，打开“终端”，选择 <b>PowerShell</b>。保持原有 WSL 环境。每次复制下面一条完整命令，粘贴后按 Enter。</li>
+<li>先跑 1。看到“已复算 4 条”再跑 2。每条命令会新建一个结果目录。后面两项可以单独运行。首次载入标定库可能有数分钟没有新文字。</li>
+</ol>
+<div class="runs" id="commands"></div>
+<details><summary>怎么知道执行完了，结果存在哪里</summary>
+<p>看到“已复算”并返回 PowerShell 提示符后，打开 <code>Microduck_R2_Stride\runs</code>。按修改时间排序，看最新文件夹的 <code>console.txt</code> 和 <code>result.json</code>。每次用新目录，不改上一次结果。</p>
+<p>只有“已复算”说明程序结束。看每一行的完整通过、提前收步、保持或未通过来判断表现。第一项和第三项专门保留了失败示例。</p>
+</details>
+<details><summary>遇到路径、依赖或完整性问题</summary>
+<p>找不到目录时，检查是否多解压了一层同名文件夹。可把引号中的路径换成实际文件夹。若未找到 Linux 发行版，运行 <code>wsl.exe -l -q</code> 查看名称。此包依赖原笔记本环境，换电脑请读 <code>docs/stride-visit.md</code>。</p>
+<p>如果提示缺少标定库或文件损坏，请核对下面这条命令。程序不会悄悄退回简单模式。出现 WSL 路径提示时，先看是否另有错误及末行是否“已复算”。不要关闭系统安全保护。</p>
+<div class="cmd" data-mode="check"></div>
+</details>
+</section>
+<section id="steps"><div class="eyebrow">02　落脚数据</div>
+<h2>第几步离目标最近</h2>
+<p>选择地面，再点任意一根柱子。这里展示 M26 在 R2 标称质量约 2,829 g、力矩系数 1.00 时的复算结果。柱高表示超过 20 mm 的部分。相邻两步取异侧脚的前向落点差。</p>
+<div class="toolbar"><div class="controls" id="terrains"></div><span class="muted">步长单位为 mm</span></div>
+<div id="chart" aria-label="十二次落脚"></div><div id="readout" aria-live="polite"></div>
+<p class="small">第一步之前没有相邻落脚间隔。668 ms 是落脚之间的时间，包含起步、预备和收尾的整段耗时为 14 s。</p></section>
+<section id="compare"><div class="eyebrow">03　复核记录</div><h2>脚走完了，也要看警报有没有处理</h2>
+<p>每一行都是一组独立计分的实验。不同组之间有重合，不要把它们相加。</p>
+<div class="legend"><span><b class="green">●</b> 走满</span><span><b style="color:#d99129">●</b> 收步</span><span><b style="color:#90a8af">●</b> 保持</span><span><b style="color:#ca5143">●</b> 失败</span></div>
+<div id="bars"></div>
+<p class="small">力矩系数 0.90 代表仿真上限缩放。首包定时假设接收端能缓存并按时释放目标。这项能力还没有在你的板卡上验证。</p>
+<details open><summary>为何还不能换掉旧版</summary>
+<p>在九成力矩复查组，M23 的 18 条失败变为 7 条走满、11 条收步。其他样本中，56 条由走满变收步，39 条由收步变走满。这解释了为什么故障减少，但完整次数也从 381 降到 371。</p>
+<p>旧回归的第 1,551、1,552 条在 11,064 ms 已完成末次落脚，却在 11,220 ms 才要求收步，错过已有收步窗口。因此 3,648 条中仍有两次未处理警报。两条均为同一背景的不同力矩档。</p></details>
+</section>
+<section><div class="eyebrow">04　连续行走与视觉</div>
+<h2>长距离最需要看什么</h2>
+<div class="grid"><div class="tile"><div>额定力矩 · 84 步</div><strong>81 → 106 <small>/ 144</small></strong><p class="small">多通过 25 条。每条连续 61.16 s，包含预备和收尾。</p></div>
+<div class="tile"><div>九成力矩 · 84 步</div><strong>41 → 48 <small>/ 144</small></strong><p class="small">仍有 96 条未通过。力矩饱和是主要限制。</p></div>
+<div class="tile"><div>合成视觉任务</div><strong>261 → 270 <small>/ 297</small></strong><p class="small">延迟警报可用的收步窗口延长到 10,700 ms。通过包含正确拒绝与停车。</p></div></div>
+<table><thead><tr><th>实验</th><th>可以重现的结果</th><th>仍需处理</th></tr></thead>
+<tbody>
+<tr><td>连续 84 步</td><td>只用当时已经收到的模拟陀螺信号做额外修正。第 9 条原本最短 19.975 mm，修正后达到 20.575 mm。</td><td>第 24 条原本通过，修正后脚底扭转达到 0.5089°，超过 0.5°。</td></tr>
+<tr><td>跟人和靠近包裹</td><td>使用合成剪影、虚拟深度、测距和陀螺信息。270 条通过中有 27 条走满、198 条收步、45 条拒绝起步。</td><td>剩下 27 条各有 9 条属于外观相同的替换、持续迎面接近、障碍一出现就已处于前缘范围内。不能等同真实人物识别率。</td></tr>
+<tr><td>动作与装配</td><td>按 F00A、F00L、U09R、U10R、原 L04 / R04 估计质量与几何，头颈固定。旧表 M25 的髋盘后螺头在部分动作中只剩约 0.34 mm。</td><td>不能把 M25 的名义间隙当作 M26 的实物间隙。还要核实线束、紧固件、载荷变形和真实相机位置。</td></tr>
+</tbody></table>
+<p class="small">长程数字来自 mirror24、mirror24low。视觉三方案共 891 次回放，共用 297 个任务输入。收尾改动经过已看过的样本复查，此处不作新数据的泛化承诺。</p></section>
+<section id="next"><div class="eyebrow">05　下一步</div><h2>你现在能做的三件事</h2>
+<ol>
+<li><b>跑第一次复算。</b> 确认两条 M25 失败和两条 M26 通过都能重现。遇到报错先保留整段输出，别改判据或删掉失败行。</li>
+<li><b>不通电核对机身。</b> 记录实际装机质量、带线电池尺寸、电池中心相对托盘中心偏移、未装的器件。检查髋盘螺头与机架之间、U07 耳板旁和 U09R / U10R 线根有无夹线或擦碰。不要强扳舵机。</li>
+<li><b>先收集已有信息。</b> 若有历史静置记录，保留原始时间戳和三轴角速度。仍缺的实测包括静置噪声、控制周期、通信延迟、实际负载时的电压和跟踪误差。未配置独立断动力急停和可靠防跌落支架，先维持离线。</li>
+</ol><div class="alert">本机复算不需要服务器、外接机器人或新购传感器。仅靠单目画面，无法证明近地障碍和人物身份都可靠。不要启动无人看护的跟随、倒退或避障。</div>
+<details><summary>对应代码和复核记录在哪里</summary>
+<p>在解压后的 <code>docs</code> 里打开 <code>stride-visit.md</code>、<code>stride-focus.md</code>、<code>stride-response.md</code> 及 <code>candidate-deadline.md</code>。入口程序为 <code>tools/stride_visit.py</code>。</p>
+<p>本页复算对象锁定为 <a href="https://github.com/flly12378956-ops/microduck-lab/commit/043122592a6d9014d7332b80aa86da1d11bca871" rel="noopener noreferrer">0431225 的 M26</a>，M25、J3 和 D1 是不同的对照，不能把各自最好成绩合成一套可以直接上机的控制程序。</p></details>
+</section>
+</main><footer>Microduck Lab　·　R2　/　M26　·　离线复算版 01　·　所有图表均为仿真记录</footer>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const modes=[
+['quick','找出两个旧问题','固定动作，用相同输入重放四次。M25 先出现一次膝关节饱和，再出现 0.5219° 扭转。M26 两次都通过。'],
+['walk','走十二步','用模拟陀螺反馈跑平地、短时降摩擦和低摩擦条带，各跑两档力矩。应得到 6 行，每行 12 步。'],
+['long','看 84 步的得与失','同一条带的两个案例各跑两版。第 9 条从失败变通过，第 24 条从通过变失败。这里刻意保留反例。'],
+['vision','看跟随与停车','运行 8 个剪影案例。预期 2 次走满、5 次收步、1 次替换失败。late_box 在 10,690 ms 收到警报。']
+];
+for(const [i,[mode,title,intro]] of modes.entries()){
+ const card=document.createElement('article');card.className='run';
+ card.innerHTML='<h3><span>'+(i+1)+'</span>'+title+'</h3><p>'+intro+'</p><div class="cmd" data-mode="'+mode+'"></div>';byId('commands').append(card);
+}
+for(const box of document.querySelectorAll('.cmd')){
+ let code=document.createElement('code');code.textContent='wsl.exe -d Microduck-Ubuntu --cd "$HOME\\Downloads\\Microduck_R2_Stride" -- bash ./lab '+box.dataset.mode;
+ let b=document.createElement('button');b.textContent='复制命令';b.setAttribute('aria-label','复制 '+box.dataset.mode+' 命令');box.append(code,b);
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);b.textContent='已复制'}catch{const sel=window.getSelection(),r=document.createRange();r.selectNodeContents(code);sel.removeAllRanges();sel.addRange(r);b.textContent='已选中，按 Ctrl + C'}};
+}
+const walks=[
+ ['平地',[21.276,22.561,21.453,21.773,21.787,21.686,22.042,21.518,22.230,21.430,21.569,21.025],[636,649,657,649,668,642,667,644,666,634,663]],
+ ['短时降摩擦',[21.276,22.561,21.614,21.811,21.852,21.572,22.156,21.367,22.370,21.049,21.860,20.718],[636,655,654,646,668,643,665,645,665,635,663]],
+ ['低摩擦条带',[21.276,22.561,21.436,22.079,21.891,21.883,21.857,21.769,21.958,21.369,21.596,20.996],[636,655,664,645,659,643,666,644,665,635,663]]
+];
+function view(i){
+ let [name,mm,ms]=walks[i],plot=byId('chart');plot.replaceChildren();
+ Array.from(byId('terrains').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ const click=k=>{Array.from(plot.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(k===j)));
+ byId('readout').textContent=name+' · 第 '+(k+1)+' 步 · '+(k%2?'左脚':'右脚')+' · '+mm[k].toFixed(3)+' mm · '+(k?'与上一步相隔 '+ms[k-1]+' ms':'首次落脚')};
+ mm.forEach((v,k)=>{const b=document.createElement('button');b.innerHTML='<span>'+v.toFixed(2)+'</span><i style="height:'+Math.round(48*(v-20))+'px"></i><em>'+(k+1)+' '+(k%2?'左':'右')+'</em>';b.onclick=()=>click(k);plot.append(b)});
+ click(mm.indexOf(Math.min(...mm)));
+}
+walks.forEach(([s],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=()=>view(i);byId('terrains').append(b)});view(0);
+const series=[
+ ['旧回归　M26 · 两档',2696,638,312,2],
+ ['复查组　M23 · 九成力矩',381,135,222,18],
+ ['复查组　M26 · 九成力矩',371,163,222,0],
+ ['时序组　M26 · 到包执行',120,246,888,0],
+ ['时序组　M26 · 首包定时',310,218,726,0]];
+for (const [label,...values] of series){
+ const item=document.createElement('div'),sum=values.reduce((a,b)=>a+b,0);
+ item.innerHTML='<div class="stackrow"><b>'+label+'　共 '+sum+' 条</b><span>走满 '+values[0]+'　收步 '+values[1]+'　保持 '+values[2]+'　失败 <b class="'+(values[3]?'red':'green')+'">'+values[3]+'</b></span></div><div aria-hidden="true" class="stack">'+values.map(v=>'<i style="flex:'+v+';min-width:'+(v?2:0)+'px"></i>').join('')+'</div>';byId('bars').append(item);
+}
+for (const tr of document.querySelectorAll('tbody tr'))Array.from(tr.children).forEach((td,i)=>td.dataset.label=document.querySelectorAll('th')[i].textContent);
+</script></body></html>
