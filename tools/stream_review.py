@@ -41,15 +41,27 @@ def forward_check(sw, samples, *, policy="s42"):
     )
 
 
-def chronology(job, policy, v, t):
-    sw = v["switch"]
-    n, alarm = sw["planned_steps"], sw["trigger_ms"]
-    finish = policy in trial.SUPPORT and v["stop_s"] is None
+def releases(job, t, relay_kind):
     schedule = stream.delivery(job)
+    if relay_kind is None:
+        require("relay" not in t, "unexpected receiver")
+    else:
+        from sim import stride_relay
+
+        schedule, proof = stride_relay.timeline(schedule, relay_kind)
+        require(protocol.pack(proof) == protocol.pack(t.get("relay")), "receiver proof")
     require(
         sha256(schedule.astype("<i8").tobytes()).hexdigest() == t["delivery_sha"],
         "wrong schedule",
     )
+    return schedule
+
+
+def chronology(job, policy, v, t, *, relay_kind=None):
+    sw = v["switch"]
+    n, alarm = sw["planned_steps"], sw["trigger_ms"]
+    finish = policy in trial.SUPPORT and v["stop_s"] is None
+    schedule = releases(job, t, relay_kind)
     require(
         type(n) is int and type(v["samples"]) is int and 0 < v["samples"] <= 1400,
         "invalid count",
@@ -197,7 +209,7 @@ def chronology(job, policy, v, t):
     return errors
 
 
-def describe(job, policy, record):
+def describe(job, policy, record, *, relay_kind=None):
     v, t = record["metrics"], record["telemetry"]
     require(
         record["id"] == stream.identity(job)
@@ -252,7 +264,7 @@ def describe(job, policy, record):
         type(sat) is int and sat >= 0 and (t["first_sat_ms"] is None) == (sat == 0),
         "limit mismatch",
     )
-    errors = chronology(job, policy, v, t)
+    errors = chronology(job, policy, v, t, relay_kind=relay_kind)
     raw = score.reasons(v, n)
     require(v["duration_reasons"] == raw, "screen mismatch")
     physical = sorted(set(raw + routes.exact_errors(dist, raw_slip, n)))
