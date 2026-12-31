@@ -4,6 +4,24 @@
 
 **第一件事是区分四种结果。** 表中只有“完整”走满了要求的 12 步。“短收”完成了更短的指定分支并满足相应物理判据。“保持”没有迈步。“失败”包含任何一次饱和、超限或收尾不稳。相同背景重复模拟，行数不能当作不同实机数量。所有程序都在电脑内运行，不能发给舵机。
 
+## 先查旧的 35 条失败是否还在
+
+每个输入独立积分两次，轮换标称与九成力矩的先后顺序。输入依次为 frames、timing、bench、blind、past，电压系数固定为 1。每条 14 秒，记录的是同一组已用过的开发工况。下面的 M18 指最终 L3a，L2 仅保留作中间反例。
+
+| 版本 | 力矩 | 完整 | 短收 | 保持 | 失败 | 饱和子步 |
+|---|---:|---:|---:|---:|---:|---:|
+| S43 | 100% | 1,316 | 352 | 156 | 0 | 0 |
+| S43 | 90% | 742 | 219 | 156 | 707 | 2,122 |
+| M17B | 100% | 1,371 | 297 | 156 | 0 | 0 |
+| M17B | 90% | 1,346 | 287 | 156 | 35 | 143 |
+| M18 中间版 L2 | 90% | 1,404 | 263 | 156 | 1 | 2 |
+| M18 | 100% | 1,404 | 264 | 156 | 0 | 0 |
+| M18 | 90% | 1,404 | 264 | 156 | 0 | 0 |
+
+M17B 九成力矩下原来失败的 35 条有 27 条走满，8 条短收。标称下 131 条从短收变完整，98 条从完整变短收，净增 33 条。L2 还剩三步分支的一例超限。只改变这个分支后重新积分，除四条三步记录外，其余 3,644 条行记录逐字节相同。两档的报警和选择均保持不变。
+
+**最紧的两个余量在不同工况。** Rcross3 达到 0.498907567°，距离 0.50° 仅 0.001092433°。Rcross162 的需求达到 1.293171261 N·m，距离九成力矩上限 1.294425 N·m 约 0.001254 N·m。两档完整动作各 1,404 条，最短一步 20.362894 mm，最长间隔 673 ms，最大滑移 1.789831 mm。单列的低摩擦条带每档 608 条，其中 482 条完整、74 条短收、52 条保持、0 条失败。条带已计入总数。
+
 ## 已经使用过的 756 个工况
 
 | 输入 | 版本 | 完整 | 短收 | 保持 | 失败 |
@@ -52,6 +70,8 @@ echo "$r"
 python -m sim.stride_aug --plan m18 --workers 3 --first --out "$r/basic"
 python -m sim.stride_aug --plan m18 --workers 4 --out "$r/broad"
 args=(--policy m18 --bank "$r/basic/bank.npz" --augment "$r/broad")
+python -m tools.stream_trial "${args[@]}" --workers 3 --mixed-drive --suite frames timing bench blind past --out "$r/mixed"
+python -m tools.stream_review "$r/mixed" --out "$r/mixed/report.json"
 python -m tools.stream_trial "${args[@]}" --workers 4 --suite fresh wild --out "$r/new"
 python -m tools.stream_review "$r/new" --out "$r/new/report.json"
 python -m tools.stream_trial "${args[@]}" --workers 3 --suite load outside supply rails --out "$r/edges"
@@ -64,5 +84,6 @@ python -m tools.stream_review "$r/edges" --out "$r/edges/report.json"
 |---|---|
 | basic | `4b7f8e81fbe33c7a67fd2a68a5dd64bf80be41b8ac7aa1d3d20233e296a58f14` |
 | broad | `3e932a7d0775cdd12ba28c7cdd41a2457f213c8506bab9b8778f8c4fb5c03e1d` |
+| mixed | `c784f34dc718cc6aaa4bc563601129a14fcbd5d774e099518a90dc7c811ae2e2` |
 | new | `ce1161148e6586207aaa51f10762ac94ce4146069410256b555225961b8ad2ce` |
 | edges | `a0fd672b89caf9e4ad304c565129fd33893e86f58ab113644304689116f83aa0` |
