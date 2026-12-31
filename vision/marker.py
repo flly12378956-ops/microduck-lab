@@ -7,6 +7,28 @@ import numpy as np
 DICTIONARY = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
 
 
+def _range_edges(gray, pix, side_px):
+    """Require a local black-to-white transition on every measured edge."""
+    edges = np.roll(pix, -1, axis=0) - pix
+    inward = np.column_stack((-edges[:, 1], edges[:, 0])) / np.linalg.norm(edges, axis=1)[:, None]
+    points = pix[:, None, :] + np.linspace(0.2, 0.8, 5)[:, None] * edges[:, None, :]
+    far = min(8.0, max(3.0, side_px / 12))
+    offsets = np.array([-far, -1.5, 1.5, far])[:, None, None, None]
+    xy = points + offsets * inward[:, None, :]
+    pixels = cv2.remap(gray, xy.reshape(4, -1, 2).astype("float32"), None, cv2.INTER_LINEAR)
+    white, outer, inner, black = pixels.reshape(4, 4, 5).astype(float)
+    # A blurred side cannot supply its own contrast reference. Require each
+    # near-edge sample group to reach the corresponding quarter of the span.
+    light = np.median(white, axis=1).max()
+    dark = np.median(black, axis=1).min()
+    margin = (light - dark) / 4
+    return bool(
+        margin > 0
+        and np.median(outer, axis=1).min() >= light - margin
+        and np.median(inner, axis=1).max() <= dark + margin
+    )
+
+
 def read_tag(image, tag_id, calibration=None):
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
     h, w = gray.shape
@@ -20,7 +42,16 @@ def read_tag(image, tag_id, calibration=None):
     pix = found[0].astype(float)
     if np.linalg.norm(pix - np.roll(pix, 1, axis=0), axis=1).min() < 16:
         return None
-    cx = pix[:, 0].mean()
+    # Perspective preserves the diagonal intersection of the printed square.
+    # Averaging projected corners biases an oblique tag toward its nearer edge.
+    a, b, c, d = pix
+    try:
+        u, v = np.linalg.solve(np.column_stack((c - a, b - d)), b - a)
+    except np.linalg.LinAlgError:
+        return None
+    if not (0 < u < 1 and 0 < v < 1):
+        return None
+    cx = a[0] + u * (c[0] - a[0])
     rec = dict(
         target_id=f"tag:{tag_id}",
         confidence=1.0,
@@ -42,6 +73,9 @@ def read_tag(image, tag_id, calibration=None):
         return rec
     if (
         K.shape != (3, 3)
+        or not np.array_equal(K[2], [0, 0, 1])
+        or K[0, 1] != 0
+        or K[1, 0] != 0
         or D.size not in (4, 5, 8, 12, 14)
         or not np.isfinite(K).all()
         or not np.isfinite(D).all()
@@ -71,7 +105,7 @@ def read_tag(image, tag_id, calibration=None):
         return rec
     z = poses[0]
     side_px = np.linalg.norm(pix - np.roll(pix, 1, axis=0), axis=1).min()
-    if float(lo) <= z <= float(hi) and 1.5 * z / side_px <= err:
+    if lo <= z <= hi and 1.5 * z / side_px <= err and _range_edges(gray, pix, side_px):
         rec.update(range_m=z, range_error_m=err)
     return rec
 

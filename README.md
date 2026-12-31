@@ -51,7 +51,7 @@ Linux 上如果只有 `python3`，用它替换 `python`。Windows 也可以用 `
 | 整理舵机编号和零点 | [轴表模板](bench/records/axes.csv) · [准备步骤](bench/README.md) | 15 个关节字段与同总线重号检查 |
 | 重放步态和比较控制器 | [MuJoCo 实验](sim/README.md) | 四次落脚、步长、间隔、扭转、滑移与饱和 |
 | 复盘抓地力变化 | [交互图表源码](docs/waves.html) · [统计表](examples/simulation/waves.csv) | 下载后用浏览器打开 HTML，可逐条切换 54 组案例 |
-| 测试识别与巡检 | [双工位任务](vision/README.md) | 标记识别、取证、前后变化、掉帧与超时 |
+| 测试识别与巡检 | [双工位任务](vision/README.md) · [斜视、遮挡与测距复算](docs/tag-sweep.md) | 标记识别、取证、前后变化、掉帧与超时 |
 | 让 AI 协助调试和整理 | [可复制提示词](docs/AI.md) · [可选技能](extras/microduck-lab/SKILL.md) | 带命令、证据、失败反例的实验记录 |
 
 ## 一次看似成功的四步实验
