@@ -12,6 +12,8 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 ## 已拼装 · 第一次调试
 
+在电脑上可先做[连续 84 步的复算](docs/stride-distance.md)、[十二步保护测试](docs/stream-s43.md)和[装配间隙核对](docs/r2-s43-clearance.md)。复算会保留扭转超限、动力饱和及报警过晚的记录，不会发送动作。
+
 从[20 个周末的操作入口](docs/weekend.md)开始，打开[40 次分步任务卡](docs/sessions.html)查看当天安排。下载项目后，用浏览器打开 [52 页离线图解](docs/after-assembly.html)。从第 1 页核对断能和支撑，翻到第 52 页逐项完成首周末。没有实体急停和防跌保护时保持舵机动力断开，先做[线束练习](docs/d3-lab.html)、[合成指令](docs/intent_lab.md)与[步态对照](docs/field_trial.md)。公开版无需访问任何私人数据即可做这些练习。
 
 ### 逐步检查落脚和提前收步
