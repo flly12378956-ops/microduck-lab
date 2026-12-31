@@ -31,7 +31,7 @@ def forward_check(sw, samples, *, policy="s42"):
     require((x is not None) == expected, "longitudinal check missing or spurious")
     if x is not None:
         require(type(x) in (int, float) and np.isfinite(x), "longitudinal diagnostic")
-    limit = {"s42": 1.0, "s43": 0.8, "m17b": 0.8, "m18": 0.8}[policy]
+    limit = {"s42": 1.0, "s43": 0.8, "m17b": 0.8, "m18": 0.8, "m19": 0.8}[policy]
     refused = x is not None and abs(x) > limit
     require(
         (reason == "longitudinal_fit") == refused
@@ -96,7 +96,11 @@ def chronology(job, policy, v, t):
                 alarm == (job.channel.ready(ev // 5) + 9) // 10 * 10, "stale choice"
             )
         if alarm < 14000:
-            if policy == "assist":
+            if policy == "m19":
+                from sim import stride_opening as opening
+
+                expected, target = opening.choice(alarm // 10)
+            elif policy == "assist":
                 from sim import stride_assist as assist
 
                 expected, target = assist.choice(alarm // 10)
@@ -353,8 +357,27 @@ def verified(folder):
         "c530ed9448bad4a139e2b0183aab3e4a9f318869a2058d421e9fd7ecd41deea0": legacy_base,
         "1734f3055d41793a417a4df41a0beba45771fd972bb2ba47229b9d2ac6b838db": legacy_base,
     }
-    if policy in before_active.get(stamp, ()) or (
-        not mixed and policy in previous.get(stamp, ())
+    # Complete pre-M19 source bundles, including each tracked line-ending variant.
+    before_opening = {
+        "ef055eded42a782a2ce6c347b2b024c348c2dfff78d9ca28590ed54c87fd11af": legacy_base,
+        "683ff973af8ac91c815a092927023ee1501afb702ac40a36c1d6bdfa1eed2438": legacy_base,
+        "4097e168f3901679750213f96ecdffed2cfa96ce2ecd2bc6871ac5cdd5124540": ("m17b_open",),
+        "574381cf4b7fc301c6cb3a69901a5b05a47748849f2911939e0a8c51d18263a9": ("m17b_open",),
+        "3a6af25a3ddf00900250c17bc3827ec182c0d959301b29d9df0df6fff93928bc": ("m18_open",),
+        "5316871a840d69ff6fb719e6476d9d6d4df45ae73d4e0130ab3189a64a0d1d7f": ("m18_open",),
+        "0f1eddbddaddeac764191a39b69a0d5733a741186b1e7187a86afec1da39b361": legacy_support,
+        "d33b88c721882600c0d7d361651c38908ca9e83246839f7aabbdceec8163d5ea": legacy_support,
+        "d5ac6705b9a7426da62c78a08063f1b5012bde0b858f6125a0662c7cbff3a8c8": legacy_local,
+        "df5075c227cc261653db4c49e1341599d2cf83aa6212b294a4d34ebbaa9cc3e5": legacy_local,
+        "ed081cec2d9cfc1bc7b75bbf005b3a3c048eb6b42359bed8841ef252341993a0": ("m17b",),
+        "11047ff10a0db05b56929fa6c54af96124cc5a58299bf2022535cf5bbb06aac1": ("m17b",),
+        "268bc925ef873403b99851b6e5bfa17390e7d44caf5b41b8f3c7c74d1a25fb2f": ("m18",),
+        "59feb23a088f72892b2949d358aa1be8ec2f211e71f654c10e1a97465d991dc8": ("m18",),
+    }
+    if (
+        policy in before_opening.get(stamp, ())
+        or policy in before_active.get(stamp, ())
+        or (not mixed and policy in previous.get(stamp, ()))
     ):
         expected["sources"] = header["sources"]
     require(
