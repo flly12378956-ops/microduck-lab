@@ -6,8 +6,14 @@ import json
 
 import numpy as np
 
-from sim import drive_boundary, plant, stride_cases as cases, stride_effort
-from sim import stride_effort_full as e8
+from sim import (
+    drive_boundary,
+    drive_margin,
+    plant,
+    stride_cases as cases,
+    stride_effort,
+)
+from sim import stride_effort_full as e8, stride_effort_mild as mild
 from sim import stride_eval, stride_fast, stride_plans, stride_routes
 from sim import stride_score, stride_stream as stream
 
@@ -19,6 +25,18 @@ def jobs(group):
     if group == "development":
         yield from stream.select("supply")
         yield from stream.select("rails")
+    elif group == "capacity":
+        pairs = ((1, 0.85), (0.85, 1), (1, 0.86), (0.86, 1), (0.8, 1), (0.9, 0.9))
+        for job in stream.select("rails"):
+            if job.run.drive != cases.margins()[0]:
+                continue
+            for t, v in pairs:
+                drive = drive_margin.DriveMargin(t, v)
+                yield replace(
+                    job,
+                    run=replace(job.run, drive=drive),
+                    condition=f"full-{t:g}-{v:g}",
+                )
     elif group == "frames":
         yield from stream.select("frames")
     else:
@@ -63,6 +81,10 @@ def reference(profile, steps, deadline=None):
         return table
     if deadline is not None:
         raise ValueError("the full deadline set applies only to e8")
+    if profile in mild.ALTERNATIVES:
+        if steps != 12:
+            raise ValueError("this experiment only covers twelve steps")
+        return mild.reference(profile)
     if profile == "m18":
         return stride_routes.plan("m18", steps)
     return stride_effort.plan(profile, steps)
@@ -166,9 +188,11 @@ def run(job, profile, steps=12, deadline=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--group", choices=("development", "frames"), default="development"
+        "--group", choices=("development", "frames", "capacity"), default="development"
     )
-    parser.add_argument("--profile", choices=PROFILES, nargs="+", default=PROFILES)
+    parser.add_argument(
+        "--profile", choices=PROFILES + mild.ALTERNATIVES, nargs="+", default=PROFILES
+    )
     parser.add_argument(
         "--steps", type=int, choices=(2, 3, 6, 8, 10, 11, 12), default=12
     )
@@ -184,7 +208,11 @@ def main(argv=None):
         parser.error("use --returns alone for the nine preselected step counts")
     if args.returns and args.profile != PROFILES and args.profile != ["e8"]:
         parser.error("returns require e8")
-    if not args.returns and args.steps != 12 and "e8" in args.profile:
+    if (
+        not args.returns
+        and args.steps != 12
+        and any(p in ("e8", *mild.ALTERNATIVES) for p in args.profile)
+    ):
         parser.error("choose --profile m18 l6 for --steps or --returns for e8")
     if args.returns:
         items = [("e8", n, k) for k, n in e8.DEADLINES if n]
@@ -196,8 +224,16 @@ def main(argv=None):
         parser.error("bounds use the complete nominal 12-step reference")
     if args.bounds and args.group != "development":
         parser.error("bounds use the paired nominal development cases")
+    if args.group == "capacity" and (args.slots or args.returns or args.steps != 12):
+        parser.error(
+            "capacity pairs use complete twelve-step tables and fixed scale pairs"
+        )
     for job in jobs(args.group):
-        slot = cases.margins().index(job.run.drive)
+        drive = job.run.drive
+        if args.group == "capacity" and drive not in cases.margins():
+            slot = None
+        else:
+            slot = cases.margins().index(drive)
         if args.bounds:
             # supply and rails cover the same 12 physical nominal cases.
             if job.family == "supply" or slot:
@@ -218,6 +254,10 @@ def main(argv=None):
                 deadline_tick=deadline,
                 commands_sha=stride_plans.digest(reference(profile, steps, deadline)),
             )
+            if args.group == "capacity":
+                row.update(
+                    torque_scale=drive.torque_scale, voltage_scale=drive.voltage_scale
+                )
             if args.bounds:
                 row["bounds"] = limits(job, profile)
             else:
