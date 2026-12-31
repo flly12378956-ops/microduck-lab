@@ -31,7 +31,7 @@ def forward_check(sw, samples, *, policy="s42"):
     require((x is not None) == expected, "longitudinal check missing or spurious")
     if x is not None:
         require(type(x) in (int, float) and np.isfinite(x), "longitudinal diagnostic")
-    limit = {"s42": 1.0, "s43": 0.8, "m17b": 0.8, "m18": 0.8, "m19": 0.8}[policy]
+    limit = {"s42": 1.0, "s43": 0.8, "m17b": 0.8, "m18": 0.8, "m19": 0.8, "m20": 0.8}[policy]
     refused = x is not None and abs(x) > limit
     require(
         (reason == "longitudinal_fit") == refused
@@ -96,7 +96,11 @@ def chronology(job, policy, v, t):
                 alarm == (job.channel.ready(ev // 5) + 9) // 10 * 10, "stale choice"
             )
         if alarm < 14000:
-            if policy == "m19":
+            if policy == "m20":
+                from sim import stride_brake as brake
+
+                expected, target = brake.choice(alarm // 10)
+            elif policy == "m19":
                 from sim import stride_opening as opening
 
                 expected, target = opening.choice(alarm // 10)
@@ -374,8 +378,28 @@ def verified(folder):
         "268bc925ef873403b99851b6e5bfa17390e7d44caf5b41b8f3c7c74d1a25fb2f": ("m18",),
         "59feb23a088f72892b2949d358aa1be8ec2f211e71f654c10e1a97465d991dc8": ("m18",),
     }
+    # Whole source bundles from 4dae9d7 before introducing the M20 selector.
+    before_brake = {
+        "7a487f2e741a93f1cc888c8b5c62e349b31d1b2de3be030b1da422e6d79ff1fd": legacy_base,
+        "50587443041500e3d417134663caf0c45f5207ed83fb19ad0d99defc6e4de83d": legacy_base,
+        "41317209b59332c602f3ae976ffed446ca5ca3dd606baee6f2e8bb740c3d8453": ("m17b_open",),
+        "0c576a55f87428d575c66a6c4c02062fc9c25e05b7c996af2864bc341ec76791": ("m17b_open",),
+        "4848d7fc5afa386a0a4aee7227052db4decb6e2dd4e18d500f80bc2564d6e3b5": ("m18_open",),
+        "070eccade7613a1272bc7b137197937062a27acc8df96c18166c8bff7571345f": ("m18_open",),
+        "80c77cf2dea5e81f41d067afb2dbe2cad0ef3917a1a1ca38eb0f49c2aacbf8d5": legacy_support,
+        "6292a3ebf321f51c48eafbfb0073c2cd0b16c1c1619a79d6633cf03a62bd730b": legacy_support,
+        "624d13bc311aedf29f02b7c81b81b0cd5764232f3ff6b9cbff8b3c934e70b79c": legacy_local,
+        "d571dfe1c56404a4a7cd688ecef4aed371d05e505d2528449807b620decad1ae": legacy_local,
+        "03acd26c4770065b7e3584c29ad02067ed4f0cd48a950c4b1b0c67466ece7e79": ("m17b",),
+        "a04df5d8bad3fd9556136d0cdf1b13b63c8315f78ecf5a10448221b7b1b41fe9": ("m17b",),
+        "dcbd186188875494e764d6362b4196dc21a2b29cbcc7bce9cdbe3c214b2ffab8": ("m18",),
+        "73c3df02d296d2ed9f96cc09d29e6b3e2fd5207a95a85c1f40ee9e720fa0dfe8": ("m18",),
+        "526fbe4c99d58ae6c0fbebdb3d27f559ef5ad4c5e6a37d206108825916c512e8": ("m19",),
+        "6b05839de802d22228c4a9a20b6b3da7d820be2982f95e9c6df2f4d51fdec65a": ("m19",),
+    }
     if (
-        policy in before_opening.get(stamp, ())
+        policy in before_brake.get(stamp, ())
+        or policy in before_opening.get(stamp, ())
         or policy in before_active.get(stamp, ())
         or (not mixed and policy in previous.get(stamp, ()))
     ):

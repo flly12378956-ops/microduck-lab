@@ -30,7 +30,7 @@ S43_BANK = "ac05db8aa84a8f6daf93b57a804bbfb86e6691bbac991c86023853b1fa9b922b"
 S43_AUG = "45aaa7b8cf29133e3ce328bb5510d78b7578fc86b2f5d88766912987c7611d35"
 M17B_BANK = "860543677e2871611bab39ba6e4700ae98e580cc20094c472b6e4ac4ac72bda5"
 M17B_AUG = "8059fc8a5d1b5d5ff2098adf9e8d3393a9cbb306cf65464dee841d645720fd7f"
-LOCAL = ("s42", "s43", "m17b", "m18", "m19")
+LOCAL = ("s42", "s43", "m17b", "m18", "m19", "m20")
 OPEN = ("open", "s40_open", "s42_open", "s43_open", "m17b_open", "m18_open")
 POLICIES = dispatch.MODES + OPEN + ("assist", "s40", "s40d", *LOCAL)
 DUAL = ("pair", "assist", "s40d", *LOCAL)
@@ -65,8 +65,8 @@ FILES = (
 def profile(policy):
     if policy not in POLICIES:
         raise ValueError("unknown policy")
-    if policy == "m19":
-        # M19 changes only the early two-step return. Reuse the two M18 fits.
+    if policy in ("m19", "m20"):
+        # Only the alarm responses change. Both policies reuse the M18 fits.
         return "m18"
     if policy.removesuffix("_open") in LOCAL:
         return policy.removesuffix("_open")
@@ -78,11 +78,13 @@ def sources(policy="base"):
     extra = ("sim/stride_assist.py",) if policy in SUPPORT else ()
     if policy in LOCAL:
         extra += ("sim/stride_local.py",)
-    if policy == "m19":
+    if policy == "m20":
+        extra += ("sim/stride_brake.py",)
+    if policy in ("m19", "m20"):
         extra += ("sim/stride_opening.py",)
-    if policy in ("m18", "m18_open", "m19"):
+    if policy in ("m18", "m18_open", "m19", "m20"):
         extra += ("sim/stride_active.py",)
-    if policy in ("m17b", "m17b_open", "m18", "m18_open", "m19"):
+    if policy in ("m17b", "m17b_open", "m18", "m18_open", "m19", "m20"):
         extra += ("sim/stride_margin.py",)
     for name in (*FILES, *stride_run.FILES, *extra):
         out[name] = sha256((protocol.ROOT / name).read_bytes()).hexdigest()
@@ -317,7 +319,11 @@ def controller(policy, bank, augment, stats):
         from sim import stride_local as local
 
         prior, forward = local_prior(bank, augment, plan)
-        if policy == "m19":
+        if policy == "m20":
+            from sim.stride_brake import M20
+
+            model = M20
+        elif policy == "m19":
             from sim.stride_opening import M19
 
             model = M19
