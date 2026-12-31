@@ -173,8 +173,15 @@ def keep_terminal(command, score, previous):
 class Response:
     """Store only the observed windows needed for the three fixed decisions."""
 
-    def __init__(self, weights, *, selective=False, taper=False):
-        if type(selective) is not bool or type(taper) is not bool or (taper and selective):
+    def __init__(self, weights, *, selective=False, taper=False, follow=False):
+        if type(follow) is not bool or (follow and not taper):
+            raise ValueError("right compensation after a left trim requires taper")
+        self._follow = follow
+        if (
+            type(selective) is not bool
+            or type(taper) is not bool
+            or (taper and selective)
+        ):
             raise ValueError("invalid terminal mode")
         self._selective = selective
         self._taper = taper
@@ -252,6 +259,14 @@ class Response:
                 prior_yaw_deg=yaw_deg,
                 command=command,
             )
+            # A strong left deficit needs the unmodified right landing.
+            if (
+                self._follow
+                and stage == "landing"
+                and prior == ["launch", "balance_left"]
+                and self.decisions[1]["score"] >= CONFLICT[0]
+            ):
+                decision["command"] = "taper"
             self.decisions.append(decision)
         self._closed = False
         return decision
