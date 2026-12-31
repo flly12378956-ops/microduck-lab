@@ -1,0 +1,65 @@
+"""Offline checks for the fixed combined-drive experiments."""
+
+import unittest
+
+import numpy as np
+
+from sim import plant, stride_effort_mild as mild, stride_plans as plans
+from tools import effort_scan
+
+
+class CombinedReferences(unittest.TestCase):
+    def test_direct_h8_h9_overlay(self):
+        overlay = effort_scan.reference("h89", 12)
+        self.assertEqual(
+            plans.digest(overlay),
+            "529fffee6243359296de36a38e4e000ed01e732cfcc3ee8b3459aff7e0eb1427",
+        )
+        expected = mild.reference("h8").copy()
+        expected[517:520, 1] -= plant.TICK
+        np.testing.assert_array_equal(overlay, expected)
+        expected = mild.reference("h9").copy()
+        expected[513:518, 6] -= plant.TICK
+        np.testing.assert_array_equal(overlay, expected)
+
+    def test_reconstructed_tables_and_support(self):
+        original = mild.reference("h9")
+        expected = {
+            "j1": "89f0156ed9a5cb6b08ef75aee35399dabf49ec00c16f19d86b093e8b512093da",
+            "j2": "e3d1d7a9d38e298df23206f6321fe0cd8bfa7c910f41e8bab6da2ee1e7e26c19",
+        }
+        for name, digest in expected.items():
+            with self.subTest(name=name):
+                table = effort_scan.reference(name, 12)
+                self.assertEqual(plans.digest(table), digest)
+                self.assertIs(table, plans.check(table))
+                self.assertFalse(table.flags.writeable)
+                changes = np.flatnonzero(np.any(table != original, axis=1))
+                self.assertEqual((changes[0], changes[-1]), (334, 1107))
+                ticks = (table - original) / plant.TICK
+                np.testing.assert_allclose(ticks, np.rint(ticks), rtol=0, atol=1e-12)
+                self.assertLessEqual(np.max(np.abs(ticks)), 6.0000001)
+                for n, alert in ((0, None), (6, None), (11, 1067), (12, 433)):
+                    with self.assertRaises(ValueError):
+                        effort_scan.reference(name, n, alert)
+        self.assertEqual(
+            plans.digest(original),
+            "7cc16820f650fe749aff71d29d4d6122209cd380f13b203f72d702bb70e1f958",
+        )
+
+    def test_repeated_two_step_corrections(self):
+        delta = (mild.reference("j1") - mild.reference("h9")) / plant.TICK
+        for t, axis, amount in ((700, 8, -3), (725, 3, -5)):
+            for cycle in range(3):
+                start = t + 131 * cycle
+                self.assertAlmostEqual(delta[start + 4, axis], amount)
+                self.assertEqual(delta[start, axis], 0.0)
+                self.assertEqual(delta[start + 8, axis], 0.0)
+
+    def test_j2_is_limited_to_three_extra_pulses(self):
+        delta = (mild.reference("j2") - mild.reference("j1")) / plant.TICK
+        expected = np.zeros_like(delta)
+        expected[467:471, 0] = 2
+        expected[470:483, 1] = (0, 0, 2, 3, 3, 3, 3, 3, 3, 3, 2, 0, 0)
+        expected[967:973, 8] = 2
+        np.testing.assert_allclose(delta, expected, rtol=0, atol=1e-12)

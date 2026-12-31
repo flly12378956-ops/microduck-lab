@@ -50,7 +50,46 @@ PATCHES = {
     "h8": ((396, 5, -1, 5), (518, 9, 2, 3), (513, 6, -1, 5)),
     "h9": ((396, 5, -1, 5), (518, 9, 2, 3), (517, 1, -1, 3)),
 }
-ALTERNATIVES = ("d0", *PATCHES)
+PATCHES["h89"] = PATCHES["h8"] + ((517, 1, -1, 3),)
+
+# Explicit opt-in only. The J family starts at the H9 table.
+COMBINED = ("j1", "j2")
+ALTERNATIVES = ("d0", *PATCHES, *COMBINED)
+
+
+def _j1():
+    table = reference("h9").copy()
+    # Zero-based 100 Hz sample, simulated axis, signed counts, fall start offset.
+    for start, axis, ticks, width in (
+        (333, 7, 5, 4),
+        (382, 3, 5, 8),
+        (400, 4, 5, 8),
+        (462, 3, -5, 8),
+        (514, 3, 3, 12),
+        (573, 7, -3, 8),
+        (593, 2, 5, 8),
+        (822, 5, 6, 15),
+        (946, 5, 2, 15),
+        (1062, 8, -5, 4),
+    ):
+        e8._pulse(table, start, axis, ticks, width, 4)
+    for offset in (0, 131, 262):
+        e8._pulse(table, 700 + offset, 8, -3, 4, 4)
+        e8._pulse(table, 725 + offset, 3, -5, 4, 4)
+    for offset in (0, 131):
+        e8._pulse(table, 772 + offset, 3, 3, 12, 4)
+    table[646:654, 3] += 2 * plant.TICK
+    table[1040:1048, 3] += plant.TICK
+    table[1103:1108, 8] += plant.TICK
+    return table
+
+
+def _j2():
+    table = reference("j1").copy()
+    table[467:471, 0] += 2 * plant.TICK
+    e8._pulse(table, 470, 1, 3, 8, 4)
+    table[967:973, 8] += 2 * plant.TICK
+    return table
 
 
 @lru_cache(maxsize=len(ALTERNATIVES))
@@ -58,6 +97,10 @@ def reference(profile):
     """Reconstruct a read-only offline reference. No shortened branch."""
     if profile == "d0":
         return plans.check(_d0())
+    if profile == "j1":
+        return plans.check(_j1())
+    if profile == "j2":
+        return plans.check(_j2())
     if profile not in PATCHES:
         raise ValueError("unknown offline twelve-step reference")
     table = _h1()
