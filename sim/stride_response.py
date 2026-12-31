@@ -144,10 +144,40 @@ def choice(stage, values, weights, prior=(), yaw_deg=None):
     return score, selected
 
 
+# Optional second look at a weak right-foot intervention. A sum of two
+# predictions is an empirical consistency check, not a measured stride.
+CONFLICT = (19.50, 41.0, 6.0, 0.33)
+TAPER = ((5760, 20, 8, 3), (5760, 20, 9, 3))
+
+
+def keep_terminal(command, score, previous):
+    """Decline only a right correction, using the two earlier gyro scores."""
+    if command != "right":
+        return False
+    if (
+        len(previous) != 2
+        or tuple(p["stage"] for p in previous) != MOVES[:2]
+        or any(p["command"] is not None for p in previous)
+    ):
+        raise ValueError("missing or incompatible history for the right correction")
+    first, left = (p["score"] for p in previous)
+    if not np.isfinite([score, first, left]).all():
+        raise ValueError("nonfinite prior estimate")
+    weak, total, slope, origin = CONFLICT
+    return bool(
+        weak <= score < LIMITS[2]
+        and left + score < total + slope * (first - origin)
+    )
+
+
 class Response:
     """Store only the observed windows needed for the three fixed decisions."""
 
-    def __init__(self, weights):
+    def __init__(self, weights, *, selective=False, taper=False):
+        if type(selective) is not bool or type(taper) is not bool or (taper and selective):
+            raise ValueError("invalid terminal mode")
+        self._selective = selective
+        self._taper = taper
         if set(weights) != set(MOVES):
             raise ValueError("missing predictors")
         for name, size in zip(MOVES, SIZES, strict=True):
@@ -208,6 +238,10 @@ class Response:
             prior = [item["command"] for item in self.decisions if item["command"]]
             yaw_deg = yaw_mean(previous) if stage == "balance" else None
             score, command = choice(stage, values, self.weights, prior, yaw_deg)
+            if (self._selective or self._taper) and keep_terminal(
+                command, score, self.decisions
+            ):
+                command = "taper" if self._taper else None
             decision = dict(
                 stage=stage,
                 stamp_ms=stamp,
@@ -228,9 +262,10 @@ def apply(table, command):
 
     if command is None:
         return
-    if command not in COMMANDS:
+    pulses = TAPER if command == "taper" else COMMANDS.get(command)
+    if not pulses:
         raise ValueError("unknown reference correction")
-    for center, radius, axis, amplitude in COMMANDS[command]:
+    for center, radius, axis, amplitude in pulses:
         delta = np.zeros(10)
         delta[axis] = amplitude
         d.routes.plans.g.gm.frozen.pulse(table, center, radius, delta)
