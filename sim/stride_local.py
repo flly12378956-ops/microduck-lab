@@ -113,6 +113,10 @@ class S42(assist.S40):
     """Same guard thresholds and notice as S40. Infer only from arrived gyro."""
 
     route = "s42"
+    forward_limit = FORWARD_LIMIT
+    fusion_end = 1019
+    companion_weight = 0.75
+    local_weight = 0.4
 
     def __init__(self, fit, stats, *, second, assessor, prior, forward, prefix=None):
         if second is None or assessor is None or forward is None or prior is None:
@@ -125,16 +129,16 @@ class S42(assist.S40):
         self.longitudinal = None
 
     def _combine(self, k, estimate, other):
-        if 250 <= k < 1019:
-            mixed = estimate + 0.75 * (other - estimate)
-            return mixed + 0.4 * (self.pattern.estimate(k) - mixed)
+        if 250 <= k < self.fusion_end:
+            mixed = estimate + self.companion_weight * (other - estimate)
+            return mixed + self.local_weight * (self.pattern.estimate(k) - mixed)
         return estimate
 
     def ingest(self, i, gyro, ready_ms):
         # Only ingest on a complete, validated packet. The parent calls _combine
         # for even samples before the corresponding pair can affect the weights.
         super().ingest(i, gyro, ready_ms)
-        if self.trigger is None and i < 2 * 1019:
+        if self.trigger is None and i < 2 * self.fusion_end:
             self.incoming[i % 2] = np.asarray(gyro) - self.bias
             if i < FORWARD_N:
                 self.prefix_samples[i] = self.incoming[i % 2]
@@ -147,7 +151,7 @@ class S42(assist.S40):
             if self.seen < FORWARD_N:
                 raise ValueError("premature estimate")
             self.longitudinal = self.forward.estimate(self.prefix_samples)
-            if abs(self.longitudinal) > FORWARD_LIMIT:
+            if abs(self.longitudinal) > self.forward_limit:
                 return "longitudinal_fit"
         return cause
 
@@ -158,3 +162,13 @@ class S42(assist.S40):
 
     def status(self):
         return dict(super().status(), longitudinal_mm=self.longitudinal)
+
+
+class S43(S42):
+    """Keep the veto closer to the calibration span in either direction."""
+
+    route = "s43"
+    forward_limit = 0.80
+    fusion_end = 1400
+    companion_weight = 0.80
+    local_weight = 0.30

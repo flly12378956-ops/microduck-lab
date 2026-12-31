@@ -5,7 +5,7 @@ import math
 import numpy as np
 from sim import stride_plans as plans, stride_stops as stops, plant
 
-PROFILES = ("e3", "p16", "s38", "s40", "s41", "s42")
+PROFILES = ("e3", "p16", "s38", "s40", "s41", "s42", "s43")
 PATCH = (
     (3, 517, (1, 2, 1)),
     (2, 517, (1, 1, 1)),
@@ -53,6 +53,18 @@ def plan(profile, n):
         or n not in (2, 3, 6, 8, 10, 11, 12)
     ):
         raise ValueError("unknown route")
+    if profile == "s43":
+        y = plan("s42", n).copy()
+        if n >= 6:
+            y[560, 5] += plant.TICK
+            y[587, 6] -= plant.TICK
+            y[587, 7] += plant.TICK
+            y[574, 9] -= plant.TICK
+        if n == 6:
+            y[654, 4] += plant.TICK
+        if n == 11:
+            y[1053, 6] += plant.TICK
+        return plans.check(y)
     if profile == "s42":
         y = plan("s41", n).copy()
         if n == 2:

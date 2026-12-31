@@ -25,12 +25,20 @@ S40_BANK = "61e6136b51148dade8956641013d73746c003a7c72f9e007c54bbcab1b7dd3c3"
 S40_AUG = "34697cc5d4dba3d68529095c7162e0656c7dd521adcbda8001261d05c0419a9f"
 S41_BANK = "2aeffb514bf2706a1786845913f7cf27da1f68e91720b74a1e84f10568e2b217"
 S41_AUG = "caf1ce4306d76f94da7413aac47a5c836ecf0940649121774735db1bf6e82e37"
-OPEN = ("open", "s40_open", "s42_open")
-POLICIES = dispatch.MODES + OPEN + ("assist", "s40", "s40d", "s42")
-DUAL = ("pair", "assist", "s40d", "s42")
-SUPPORT = ("assist", "s40", "s40d", "s42")
-BANKS = {"e3": stride_run.BANK_STAMP["e3"], "s40": S40_BANK, "s42": S41_BANK}
-AUXILIARY = {"e3": AUGMENT, "s40": S40_AUG, "s42": S41_AUG}
+S43_BANK = "ac05db8aa84a8f6daf93b57a804bbfb86e6691bbac991c86023853b1fa9b922b"
+S43_AUG = "45aaa7b8cf29133e3ce328bb5510d78b7578fc86b2f5d88766912987c7611d35"
+LOCAL = ("s42", "s43")
+OPEN = ("open", "s40_open", "s42_open", "s43_open")
+POLICIES = dispatch.MODES + OPEN + ("assist", "s40", "s40d", *LOCAL)
+DUAL = ("pair", "assist", "s40d", *LOCAL)
+SUPPORT = ("assist", "s40", "s40d", *LOCAL)
+BANKS = {
+    "e3": stride_run.BANK_STAMP["e3"],
+    "s40": S40_BANK,
+    "s42": S41_BANK,
+    "s43": S43_BANK,
+}
+AUXILIARY = {"e3": AUGMENT, "s40": S40_AUG, "s42": S41_AUG, "s43": S43_AUG}
 FILES = (
     "sim/stride_fast.py",
     "sim/stride_window.c",
@@ -45,15 +53,15 @@ FILES = (
 def profile(policy):
     if policy not in POLICIES:
         raise ValueError("unknown policy")
-    if policy.startswith("s42"):
-        return "s42"
+    if policy.removesuffix("_open") in LOCAL:
+        return policy.removesuffix("_open")
     return "s40" if policy.startswith("s40") else "e3"
 
 
 def sources(policy="base"):
     out = protocol.sources("e3")
     extra = ("sim/stride_assist.py",) if policy in SUPPORT else ()
-    if policy == "s42":
+    if policy in LOCAL:
         extra += ("sim/stride_local.py",)
     for name in (*FILES, *stride_run.FILES, *extra):
         out[name] = sha256((protocol.ROOT / name).read_bytes()).hexdigest()
@@ -271,11 +279,12 @@ def controller(policy, bank, augment, stats):
         control.walk = routes.plan(plan, 12)
         return control
     base, second, prefix = learn(bank, augment, plan)
-    if policy == "s42":
+    if policy in LOCAL:
         from sim import stride_local as local
 
         prior, forward = local_prior(bank, augment, plan)
-        return local.S42(
+        model = {"s42": local.S42, "s43": local.S43}[policy]
+        return model(
             base,
             stats,
             second=second,
@@ -351,7 +360,7 @@ def main():
         base, other, _ = learn(a.bank, a.augment, plan)
         if a.policy in SUPPORT:
             assessor(a.bank, plan)
-        if a.policy == "s42":
+        if a.policy in LOCAL:
             local_prior(a.bank, a.augment, plan)
         print(
             "CPU fits",

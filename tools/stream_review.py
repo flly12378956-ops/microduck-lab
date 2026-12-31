@@ -21,7 +21,7 @@ from tools import (
 require = reader.require
 
 
-def forward_check(sw, samples):
+def forward_check(sw, samples, *, policy="s42"):
     """Check the 4.33 s causal extrapolation veto, including missing checks."""
     alarm, reason = sw["trigger_ms"], sw["reason"]
     x = sw["longitudinal_mm"]
@@ -31,7 +31,8 @@ def forward_check(sw, samples):
     require((x is not None) == expected, "longitudinal check missing or spurious")
     if x is not None:
         require(type(x) in (int, float) and np.isfinite(x), "longitudinal diagnostic")
-    refused = x is not None and abs(x) > 1.0
+    limit = {"s42": 1.0, "s43": 0.8}[policy]
+    refused = x is not None and abs(x) > limit
     require(
         (reason == "longitudinal_fit") == refused
         and (not refused or (alarm == 4330 and sw["evidence_ms"] == 4315)),
@@ -120,8 +121,8 @@ def chronology(job, policy, v, t):
             and (not refused or (alarm == 2500 and sw["evidence_ms"] == 2485)),
             "support trigger",
         )
-    if policy == "s42":
-        forward_check(sw, v["samples"])
+    if policy in trial.LOCAL:
+        forward_check(sw, v["samples"], policy=policy)
     rescue = policy == "assist" and alarm is not None and 5220 <= alarm <= 5390
     require(sw.get("late_recovery", False) is rescue, "recovery flag")
     require(
@@ -303,6 +304,11 @@ def verified(folder):
     expected = trial.manifest(policy, tags, groups, header["workers"])
     # Match a whole archived source set. Never mix individual file overrides.
     previous = {
+        # Whole source bundles from 956b408. The working and exported copies
+        # differed only in CRLF versus LF on tools/check_loaded_f00.py.
+        "6e9abcd6d6be34dd6b5a029d2d37e799e5afe91f12844fb04c62c14244a75ba4": ("s42",),
+        "98bb14207f997192b900b373736e3a7f58c54368f2a8f8c3043c4c9f92d52a76": ("s42",),
+        "3ed6816fb23ecfebc7f901a52e48d4edab9d908dc1bdcdcea0882c0f0de13f2f": ("base",),
         "5d9d1c63e2ccb04335eb292edb3c4b594c59a945071227aa674f56997c0b6bb1": (
             "s40",
             "s40d",

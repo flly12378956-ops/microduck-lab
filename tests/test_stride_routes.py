@@ -91,6 +91,24 @@ class Forks(unittest.TestCase):
         for n in (8, 10, 12):
             np.testing.assert_array_equal(r.plan("s42", n), r.plan("s41", n))
 
+    def test_s43_timing_repairs_leave_original_s42_and_prefix_untouched(self):
+        from numpy.testing import assert_array_equal
+
+        r = self.r
+        expected = {
+            6: "d5d68088ad45a2efbc6c3d9d734fa28b0f533c687da822c437961db23c832c70",
+            8: "a34e35a3914255eec35d958d21ba6be6ba86dff5e3815fa96ba1a30743e38e6f",
+            10: "2fce683fe5014f8adad43b6c4f19ed50aa72a70501a48ef57c96a70345c8d235",
+            11: "79bf69e2721c39f8e1aa3df2dc3f52a0d960ad0af269e1cea7be4b1613492f35",
+            12: "11a70d8da9e3a12ab42c978444c48692667a0ac93a271051922d1f80701666ea",
+        }
+        for n in (2, 3):
+            assert_array_equal(r.plan("s43", n), r.plan("s42", n))
+        for n, digest in expected.items():
+            w = r.plan("s43", n)
+            self.assertEqual(r.plans.digest(w), digest)
+            self.assertEqual(r.plans.first(r.plan("s42", n), w), (5600, 5600))
+
     def test_no_earlier_delivery_promised_after_deadline(self):
         r = self.r
         for name in r.PROFILES:
