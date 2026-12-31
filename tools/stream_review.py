@@ -13,6 +13,7 @@ if not __package__:
 from sim import stride_stream as stream, stride_routes as routes
 from sim import stride_stops as stops, stride_score as score, stride_plans as plans
 from tools import (
+    stream_sources,
     stream_trial as trial,
     stride_trial as protocol,
     stride_review as reader,
@@ -109,7 +110,11 @@ def chronology(job, policy, v, t, *, relay_kind=None):
                 alarm == (job.channel.ready(ev // 5) + 9) // 10 * 10, "stale choice"
             )
         if alarm < 14000:
-            if policy == "m24":
+            if policy == "m25":
+                from sim import stride_trim
+
+                expected, target = stride_trim.choice(alarm // 10)
+            elif policy == "m24":
                 from sim import stride_posture
 
                 expected, target = stride_posture.choice(alarm // 10)
@@ -582,8 +587,10 @@ def verified(folder):
         or policy in before_active.get(stamp, ())
         or (not mixed and policy in previous.get(stamp, ()))
     )
-    if same_sources(expected["sources"], header["sources"]) or (
-        archived and not set(tags).intersection(trial.stride_panel.SETS)
+    if (
+        same_sources(expected["sources"], header["sources"])
+        or stream_sources.pre_trim(policy, stamp, relay=False)
+        or (archived and not set(tags).intersection(trial.stride_panel.SETS))
     ):
         expected["sources"] = header["sources"]
     require(
@@ -614,10 +621,13 @@ def paired(before, rows):
         a["outcome"] + "->" + b["outcome"] for a, b in zip(before, rows, strict=True)
     )
     result.update(transitions=dict(counts))
-    if all(r["family"] in stream.NEW_SEED for r in rows):
+    if all(
+        r["family"] in stream.NEW_SEED or r["family"] in trial.stride_panel.SETS
+        for r in rows
+    ):
         cluster = defaultdict(list)
         for a, b in zip(before, rows, strict=True):
-            cluster[b["cluster"]].append(
+            cluster[(b["family"], b["cluster"])].append(
                 int(b["outcome"] == "complete") - int(a["outcome"] == "complete")
             )
         if len(cluster) > 1 and len(set(map(len, cluster.values()))) == 1:

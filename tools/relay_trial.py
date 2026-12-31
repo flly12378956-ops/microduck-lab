@@ -17,6 +17,7 @@ import time
 from sim import stride_dispatch as dispatch, stride_relay as clock
 from sim import stride_stream as stream, stride_panel
 from tools import stream_trial as trial, stream_review as review
+from tools import stream_sources
 from tools import stride_review as reader, stride_trial as protocol
 
 FAMILIES = ("frames", "timing", "rails", *stream.NEW_SEED, *stride_panel.SETS)
@@ -105,7 +106,10 @@ def verified(folder):
         kind,
         mix,
     )
-    if review.same_sources(check["sources"], header["sources"]):
+    stamp = sha256(protocol.pack(header["sources"]).encode()).hexdigest()
+    if review.same_sources(
+        check["sources"], header["sources"]
+    ) or stream_sources.pre_trim(header["policy"], stamp, relay=True):
         check["sources"] = header["sources"]
     require(protocol.pack(header) == protocol.pack(check), "invalid relay manifest")
     jobs = trial.select(header["families"], header["groups"], mixed_drive=mix)

@@ -32,7 +32,7 @@ S43_AUG = "45aaa7b8cf29133e3ce328bb5510d78b7578fc86b2f5d88766912987c7611d35"
 M17B_BANK = "860543677e2871611bab39ba6e4700ae98e580cc20094c472b6e4ac4ac72bda5"
 M17B_AUG = "8059fc8a5d1b5d5ff2098adf9e8d3393a9cbb306cf65464dee841d645720fd7f"
 REFIT = ("m22", "m22f", "m23")
-RELIEF = ("m21", "m21f", *REFIT, "m24")
+RELIEF = ("m21", "m21f", *REFIT, "m24", "m25")
 BRAKE = ("m20", "m20f", *RELIEF)
 LOCAL = ("s42", "s43", "m17b", "m18", "m19", *BRAKE)
 OPEN = ("open", "s40_open", "s42_open", "s43_open", "m17b_open", "m18_open")
@@ -48,6 +48,7 @@ BANKS = {
     "m18": "4c40493db87ddfcf6fc9f66d4aa5267d7454cf14c8f79f83a873b10795c59baf",
     "m21": "e0a4432cc78b80360979677312a37e6d8576c17af8ceb65042ff81d335062dbc",
     "m24": "d8689c320c4076a1dae03ca66691690819ab5b4a32d6cc1cb30f8102de9096df",
+    "m25": "16a81df2f0cfb130b2cd069090b27891efc638f497edfbf5fbabb933dbde3f14",
 }
 AUXILIARY = {
     "e3": AUGMENT,
@@ -58,6 +59,7 @@ AUXILIARY = {
     "m18": "57eea0e6baa7e5dc61543a2300070f18beef1ab96c1429fe4942149f48f33cb8",
     "m21": "392e5358e202a5dcca9fa19f4fdb787e2914cebf07a00e07ff94676fa4498d9c",
     "m24": "2291bb38d98281300d74d134878c049e3cd695eab7cddd5bb42b88c9b0432f09",
+    "m25": "a1d9b30bd6f61c4e2c2de7ba20d93443f6bf75af64cdfaa63f2851d6cea1a938",
 }
 FILES = (
     "sim/stride_fast.py",
@@ -74,7 +76,7 @@ FILES = (
 def profile(policy):
     if policy not in POLICIES:
         raise ValueError("unknown policy")
-    if policy == "m24":
+    if policy in ("m24", "m25"):
         return policy
     if policy in REFIT:
         return "m21"
@@ -88,7 +90,7 @@ def profile(policy):
 
 def reference(policy):
     """Executed twelve-step motion. Do not substitute its calibration table."""
-    if policy == "m24":
+    if policy in ("m24", "m25"):
         return stride_aug.reference(policy)
     if policy in RELIEF:
         from sim import stride_relief
@@ -106,8 +108,10 @@ def sources(policy="base"):
         extra += ("sim/stride_fusion.py",)
     if policy in RELIEF:
         extra += ("sim/stride_relief.py",)
-    if policy in ("m23", "m24"):
+    if policy in ("m23", "m24", "m25"):
         extra += ("sim/stride_extension.py",)
+    if policy == "m25":
+        extra += ("sim/stride_trim.py",)
     if policy == "m24":
         extra += ("sim/stride_posture.py",)
     if policy in BRAKE:
@@ -355,7 +359,11 @@ def controller(policy, bank, augment, stats):
         from sim import stride_local as local
 
         prior, forward = local_prior(bank, augment, plan)
-        if policy == "m24":
+        if policy == "m25":
+            from sim.stride_trim import M25
+
+            model = M25
+        elif policy == "m24":
             from sim.stride_posture import M24
 
             model = M24
