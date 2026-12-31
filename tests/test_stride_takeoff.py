@@ -7,6 +7,25 @@ from unittest.mock import patch
 
 @unittest.skipUnless(all(find_spec(k) for k in ("numpy", "mujoco")), "lab dependencies")
 class Takeoff(unittest.TestCase):
+    def test_historical_imu_is_distinct_from_a_native_stream(self):
+        from tools import takeoff_trial as t
+        from dataclasses import replace
+
+        rows = t.panel("edge")
+        self.assertEqual(len(rows), 360)
+        self.assertEqual(
+            t.reserve.signature(rows),
+            "ef2b73508c1407702db8dc6509238acdd0955355c78bdbbdc593ab213597dabc",
+        )
+        for family, expected in (("load", 2), ("supply", 2), ("rails", 1)):
+            job = next(x for x in rows if x.family == family)
+            data = t.stream.signals(job)
+            self.assertEqual(data.stats.lag_ticks, expected)
+            t.base.check_grid(job, data)
+            invalid = replace(data, stats=replace(data.stats, lag_ticks=3 - expected))
+            with self.assertRaises(ValueError):
+                t.base.check_grid(job, invalid)
+
     def test_new_challenge_and_early_shape_fingerprints(self):
         from tools import takeoff_trial as t
         from sim import stride_stream as s, stride_sealed

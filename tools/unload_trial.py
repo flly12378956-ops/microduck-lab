@@ -105,9 +105,18 @@ def init_policy(arm, signals, bank, augment):
     )
 
 
+def check_grid(job, signals):
+    """Two interleaved historical 100 Hz draws and native 200 Hz are distinct."""
+    expected = 2 if job.family in ("load", "supply") else 1
+    require(
+        type(signals.stats.lag_ticks) is int and signals.stats.lag_ticks == expected,
+        "unexpected IMU correlation interval for this cohort",
+    )
+
+
 def run_arm(arm, job, times, kind, bank, augment):
     signals = stream.signals(job)
-    require(signals.stats.lag_ticks == 1, "need native IMU")
+    check_grid(job, signals)
     v = init_policy(arm, signals, bank, augment)
     return measured(arm, job, times, kind, signals, v)
 
@@ -115,7 +124,7 @@ def run_arm(arm, job, times, kind, bank, augment):
 def measured(arm, job, times, kind, signals, v):
     """Integrate an already fitted policy, keeping a single common evaluator."""
     require(kind in ("direct", "anchored"), "unknown relay")
-    require(signals.stats.lag_ticks == 1, "need native IMU")
+    check_grid(job, signals)
     if arm == "m29":
         from sim import stride_takeoff as early
 
