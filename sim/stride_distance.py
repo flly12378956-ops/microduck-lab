@@ -189,6 +189,7 @@ def simulate(
     gains=None,
     profile="corrected",
     settling=True,
+    transport=None,
 ):
     if not settling and (gains is None or job.family != "cal" or n != 40):
         raise ValueError("settling may only be omitted for calibration")
@@ -205,7 +206,14 @@ def simulate(
         )
     ):
         raise ValueError("invalid simulation policy or gyro error")
-    order = schedule(job, size)
+    if transport is None:
+        order = schedule(job, size)
+    else:
+        from sim import stride_phase as phase
+
+        if type(transport) is not phase.Transport:
+            raise ValueError("expected an offline transport trace")
+        order, _ = transport.compile(size)
     step = engine.build()
     c = job.run.case
     m = engine.r2_inertia.model(
