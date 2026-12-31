@@ -53,7 +53,7 @@ PATCHES = {
 PATCHES["h89"] = PATCHES["h8"] + ((517, 1, -1, 3),)
 
 # Explicit opt-in only. The J family starts at the H9 table.
-COMBINED = ("j1", "j2")
+COMBINED = ("j1", "j2", "j3")
 ALTERNATIVES = ("d0", *PATCHES, *COMBINED)
 
 
@@ -92,6 +92,14 @@ def _j2():
     return table
 
 
+def _j3():
+    table = reference("j2").copy()
+    table[513:518, 6] -= plant.TICK
+    table[697:700, 6] += plant.TICK
+    table[698, 6] += plant.TICK
+    return table
+
+
 @lru_cache(maxsize=len(ALTERNATIVES))
 def reference(profile):
     """Reconstruct a read-only offline reference. No shortened branch."""
@@ -101,6 +109,8 @@ def reference(profile):
         return plans.check(_j1())
     if profile == "j2":
         return plans.check(_j2())
+    if profile == "j3":
+        return plans.check(_j3())
     if profile not in PATCHES:
         raise ValueError("unknown offline twelve-step reference")
     table = _h1()

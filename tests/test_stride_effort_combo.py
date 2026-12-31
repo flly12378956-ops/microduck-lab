@@ -63,3 +63,19 @@ class CombinedReferences(unittest.TestCase):
         expected[470:483, 1] = (0, 0, 2, 3, 3, 3, 3, 3, 3, 3, 2, 0, 0)
         expected[967:973, 8] = 2
         np.testing.assert_allclose(delta, expected, rtol=0, atol=1e-12)
+
+    def test_j3_mixes_both_hip_corrections(self):
+        table = effort_scan.reference("j3", 12)
+        self.assertEqual(
+            plans.digest(table),
+            "d28f8d5d654b40b8ec6500de99c3e80ba677f118be5699295a5813aebe09802b",
+        )
+        self.assertIs(plans.check(table), table)
+        self.assertFalse(table.flags.writeable)
+        expected = np.zeros_like(table)
+        expected[513:518, 6] = -1
+        expected[697:700, 6] = (1, 2, 1)
+        counts = (table - mild.reference("j2")) / plant.TICK
+        np.testing.assert_allclose(counts, expected, rtol=0, atol=1e-12)
+        with self.assertRaises(ValueError):
+            effort_scan.reference("j3", 12, 1067)

@@ -190,6 +190,8 @@ def simulate(
     profile="corrected",
     settling=True,
     transport=None,
+    response=None,
+    track_contacts=False,
 ):
     if not settling and (gains is None or job.family != "cal" or n != 40):
         raise ValueError("settling may only be omitted for calibration")
@@ -214,6 +216,19 @@ def simulate(
         if type(transport) is not phase.Transport:
             raise ValueError("expected an offline transport trace")
         order, _ = transport.compile(size)
+    if response is not None:
+        from sim import stride_response
+
+        if (
+            type(response) is not stride_response.Response
+            or n != 84
+            or profile != "corrected"
+            or controller is None
+            or controller.model is None
+            or transport is None
+            or transport.mode != "anchored"
+        ):
+            raise ValueError("expected a calibrated D1 run and an anchored receiver")
     step = engine.build()
     c = job.run.case
     m = engine.r2_inertia.model(
@@ -264,6 +279,17 @@ def simulate(
             gyro[i] = np.rad2deg(d.sensordata[:3])
             if controller is not None and i >= 2:
                 j = i - 2
+                if response is not None and j < stride_response.FINISH:
+                    previous = ()
+                    if j + 1 == stride_response.MIDDLE:
+                        previous = tuple(
+                            a.yaw for a in controller.actions[-stride_response.YAW_WINDOW :]
+                        )
+                    event = response.push(
+                        5 * j, gyro[j] + noise[j], _ready(job.channel, j), previous
+                    )
+                    if event is not None:
+                        stride_response.commit(event, commands[1:])
                 action = controller.push(
                     5 * j, gyro[j] + noise[j], _ready(job.channel, j)
                 )
@@ -292,6 +318,10 @@ def simulate(
         raise RuntimeError("invalid simulation state")
     loads, fp, audit = engine.measurements(raw)
     audit["exact_twist"] = _twist(raw)
+    if track_contacts:
+        from sim import stride_contact_events
+
+        audit["contact_events"] = stride_contact_events.measure(raw)
     return Run(
         out,
         gyro[: i + 1],
