@@ -69,6 +69,9 @@ def panel(name):
 
 def consistency(a, b):
     """Before any new return the fit, sensor history and nominal table agree."""
+    # Fitters use tuples in memory, while the on-disk JSON record uses lists.
+    # Canonicalize exactly as the log writer does, without rounding any value.
+    a, b = json.loads(protocol.pack([a, b]))
     left, right = a["switch"], b["switch"]
     if b["reason"] == trim.REASON:
         require(

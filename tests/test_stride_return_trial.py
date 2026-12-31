@@ -85,3 +85,28 @@ class ReturnPanel(unittest.TestCase):
                 r.consistency(a, k)
         with self.assertRaises(ValueError):
             r.consistency(path(2500, "support_fit"), b)
+
+    def test_reference_wire_format_and_real_change(self):
+        from tools import return_trial as r
+        import json
+
+        raw = dict(
+            arm="m33",
+            switch=dict(
+                support_estimate=(30.0, 0.0),
+                history_checks=[dict(source="support", at=250, dps=0.08)],
+            ),
+            req=None,
+            reason=None,
+            planned=12,
+            dist=[21.0] * 12,
+        )
+        archived = json.loads(json.dumps(dict(raw, arm="m32")))
+        self.assertEqual(r.consistency(archived, raw), "unchanged")
+        archived["switch"]["support_estimate"][0] = 30.00001
+        with self.assertRaises(ValueError):
+            r.consistency(archived, raw)
+        archived["switch"]["support_estimate"][0] = 30.0
+        archived["dist"][1] = 20.0
+        with self.assertRaises(ValueError):
+            r.consistency(archived, raw)
