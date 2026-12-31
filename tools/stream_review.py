@@ -97,7 +97,15 @@ def chronology(job, policy, v, t):
                 alarm == (job.channel.ready(ev // 5) + 9) // 10 * 10, "stale choice"
             )
         if alarm < 14000:
-            if policy in trial.RELIEF:
+            if policy == "m24":
+                from sim import stride_posture
+
+                expected, target = stride_posture.choice(alarm // 10)
+            elif policy == "m23":
+                from sim import stride_extension
+
+                expected, target = stride_extension.choice(alarm // 10)
+            elif policy in trial.RELIEF:
                 from sim import stride_relief
 
                 expected, target = stride_relief.choice(alarm // 10)
@@ -310,6 +318,24 @@ def describe(job, policy, record):
     )
 
 
+def same_sources(current, recorded):
+    """Require the entire set. Recognize the two audited F00 checkout bytes."""
+    if not isinstance(recorded, dict) or current.keys() != recorded.keys():
+        return False
+    if current == recorded:
+        return True
+    f = "tools/check_loaded_f00.py"
+    allowed = (
+        "206049e113a8087949f10948e26518f758d982f238402955a4a58c890713db9f",
+        "935a3b316293ddee725e1bdf73b12dc94b52c241799f577eadbc4bd0abe6aeb4",
+    )
+    return (
+        current.get(f) in allowed
+        and recorded.get(f) in allowed
+        and all(recorded[k] == v for k, v in current.items() if k != f)
+    )
+
+
 def verified(folder):
     header, raw = reader.read_log(folder)
     policy = header["policy"]
@@ -321,9 +347,7 @@ def verified(folder):
     # Match a whole archived source set. Never mix individual file overrides.
     legacy_local = ("s42", "s43")
     legacy_support = ("assist", "s40", "s40d")
-    legacy_base = (
-        "base", "bridge", "pair", "open", "s40_open", "s42_open", "s43_open"
-    )
+    legacy_base = ("base", "bridge", "pair", "open", "s40_open", "s42_open", "s43_open")
     previous = {
         # Whole pre-M17B bundles for the two check_loaded_f00.py line endings.
         "7a6ccf91ed5c1bb4885a836c9fd4898bd7f57267c784f304b6449ead49a1f32f": legacy_local,
@@ -357,8 +381,12 @@ def verified(folder):
     before_active = {
         "f6b8c1f0ff1e0c2daabe8172e28ef09639bfd1917c900303400a39d285f372e4": ("m17b",),
         "59f3ca898e0930f146b02f324d6812918a18e2bc1a76c888483a6873ef115d22": ("m17b",),
-        "8b3bca33db0411ba4667982e529be2fac6e8e9c4dbe8faa654abeebc953df4e2": ("m17b_open",),
-        "7a86672ca6db38ed71c4479deb7dd541e06bca4ef076be9b7e07ec38b71b2e37": ("m17b_open",),
+        "8b3bca33db0411ba4667982e529be2fac6e8e9c4dbe8faa654abeebc953df4e2": (
+            "m17b_open",
+        ),
+        "7a86672ca6db38ed71c4479deb7dd541e06bca4ef076be9b7e07ec38b71b2e37": (
+            "m17b_open",
+        ),
         "89e545802015da84ceaf1e0e499b4b16cacc0a3205ccae23beb889675afd434c": legacy_local,
         "940d6039b1fd71f84a7a33ee2e6d058f2b4aa208735f83c414e717cef93d2e90": legacy_local,
         "48d5e5171be9acfdce427cd8be5dd64140356050574e955da38d02750c52d2c7": legacy_support,
@@ -370,10 +398,18 @@ def verified(folder):
     before_opening = {
         "ef055eded42a782a2ce6c347b2b024c348c2dfff78d9ca28590ed54c87fd11af": legacy_base,
         "683ff973af8ac91c815a092927023ee1501afb702ac40a36c1d6bdfa1eed2438": legacy_base,
-        "4097e168f3901679750213f96ecdffed2cfa96ce2ecd2bc6871ac5cdd5124540": ("m17b_open",),
-        "574381cf4b7fc301c6cb3a69901a5b05a47748849f2911939e0a8c51d18263a9": ("m17b_open",),
-        "3a6af25a3ddf00900250c17bc3827ec182c0d959301b29d9df0df6fff93928bc": ("m18_open",),
-        "5316871a840d69ff6fb719e6476d9d6d4df45ae73d4e0130ab3189a64a0d1d7f": ("m18_open",),
+        "4097e168f3901679750213f96ecdffed2cfa96ce2ecd2bc6871ac5cdd5124540": (
+            "m17b_open",
+        ),
+        "574381cf4b7fc301c6cb3a69901a5b05a47748849f2911939e0a8c51d18263a9": (
+            "m17b_open",
+        ),
+        "3a6af25a3ddf00900250c17bc3827ec182c0d959301b29d9df0df6fff93928bc": (
+            "m18_open",
+        ),
+        "5316871a840d69ff6fb719e6476d9d6d4df45ae73d4e0130ab3189a64a0d1d7f": (
+            "m18_open",
+        ),
         "0f1eddbddaddeac764191a39b69a0d5733a741186b1e7187a86afec1da39b361": legacy_support,
         "d33b88c721882600c0d7d361651c38908ca9e83246839f7aabbdceec8163d5ea": legacy_support,
         "d5ac6705b9a7426da62c78a08063f1b5012bde0b858f6125a0662c7cbff3a8c8": legacy_local,
@@ -387,10 +423,18 @@ def verified(folder):
     before_brake = {
         "7a487f2e741a93f1cc888c8b5c62e349b31d1b2de3be030b1da422e6d79ff1fd": legacy_base,
         "50587443041500e3d417134663caf0c45f5207ed83fb19ad0d99defc6e4de83d": legacy_base,
-        "41317209b59332c602f3ae976ffed446ca5ca3dd606baee6f2e8bb740c3d8453": ("m17b_open",),
-        "0c576a55f87428d575c66a6c4c02062fc9c25e05b7c996af2864bc341ec76791": ("m17b_open",),
-        "4848d7fc5afa386a0a4aee7227052db4decb6e2dd4e18d500f80bc2564d6e3b5": ("m18_open",),
-        "070eccade7613a1272bc7b137197937062a27acc8df96c18166c8bff7571345f": ("m18_open",),
+        "41317209b59332c602f3ae976ffed446ca5ca3dd606baee6f2e8bb740c3d8453": (
+            "m17b_open",
+        ),
+        "0c576a55f87428d575c66a6c4c02062fc9c25e05b7c996af2864bc341ec76791": (
+            "m17b_open",
+        ),
+        "4848d7fc5afa386a0a4aee7227052db4decb6e2dd4e18d500f80bc2564d6e3b5": (
+            "m18_open",
+        ),
+        "070eccade7613a1272bc7b137197937062a27acc8df96c18166c8bff7571345f": (
+            "m18_open",
+        ),
         "80c77cf2dea5e81f41d067afb2dbe2cad0ef3917a1a1ca38eb0f49c2aacbf8d5": legacy_support,
         "6292a3ebf321f51c48eafbfb0073c2cd0b16c1c1619a79d6633cf03a62bd730b": legacy_support,
         "624d13bc311aedf29f02b7c81b81b0cd5764232f3ff6b9cbff8b3c934e70b79c": legacy_local,
@@ -406,10 +450,18 @@ def verified(folder):
     before_relief = {
         "10134e73cc9e2cbd32445981bdaa8cbffe0d778abfee22a6a2c220b3aa93b891": legacy_base,
         "d9def1a90c0fb6598c175c2cfb55c4000270227177d7c2cf5b8c051b52224ef9": legacy_base,
-        "8ebf0dee8cbbc42f36c879a93735c577fbe425499d3040f5a2a30dacc2c70a48": ("m17b_open",),
-        "a1438af2a209326e7ac12f736f7e4ac0cd10613a598bb254d9b2a8e9bc21e3b2": ("m17b_open",),
-        "b0f8ae553840efd5cb8af2151a2ec5a0bf6312aaf83d5a325e68fe9478853059": ("m18_open",),
-        "d89b06512b549c803f8b7e27111bafbf6b62abbdbd8205588589aca65d448772": ("m18_open",),
+        "8ebf0dee8cbbc42f36c879a93735c577fbe425499d3040f5a2a30dacc2c70a48": (
+            "m17b_open",
+        ),
+        "a1438af2a209326e7ac12f736f7e4ac0cd10613a598bb254d9b2a8e9bc21e3b2": (
+            "m17b_open",
+        ),
+        "b0f8ae553840efd5cb8af2151a2ec5a0bf6312aaf83d5a325e68fe9478853059": (
+            "m18_open",
+        ),
+        "d89b06512b549c803f8b7e27111bafbf6b62abbdbd8205588589aca65d448772": (
+            "m18_open",
+        ),
         "3e05db1797401470797698a13f49a6e2b50c6b4310ea375cea6247a8bb8194fb": legacy_support,
         "267d42389bf9bf52bf741a960bf27816fd6db4b71dd1bac299ef68d9a157855c": legacy_support,
         "90ddba62bd68791eaa28cdc220221166e063c33b6e68af9d8c1577b51be4314e": legacy_local,
@@ -423,14 +475,72 @@ def verified(folder):
         "d83b7e579eb85147e6dbc77a763db9b7944985ca5eb31f0fdde2be154dec879c": ("m20",),
         "b36340319e63dd240795bdf19f11bc00ae1f0fe44e4dd9638529304a84f50b2c": ("m20",),
     }
-    # Entire M21 ablation bundles before enabling its own reference fit.
+    # Frozen M23 comparison before the M24 trim and stratified suite.
+    before_posture = {
+        "66bcb1e792d2a3b3b2f107cf9b337bf472989a38b1d7230cb27645ab0b367a4e": legacy_base,
+        "046e94707fb9a0a29cef13fb4d2a0a95f863893b356d3fe7edaf74d6b09a94d9": (
+            "m17b_open",
+        ),
+        "debbf560b5e0db434cd4c31656642cb9a5c0d1993505a9873ac5521aefb54fd0": (
+            "m18_open",
+        ),
+        "6d55e1e59b43e2622372d3baa47673cb89332dddbcb86614ac06e99c75486231": legacy_support,
+        "c3c3f0cd6bc9b9863166f4427a0412d14ca0afc960e371ce396c46296dc783e5": legacy_local,
+        "d8217e2bcd29e3ce0746690981e18913f27300e932f710da4111034f909a42a8": ("m17b",),
+        "6bd9674ca7e237cfeaa7e2b50e2e315f903a842c59bb8aef2fea38a0b4bacf5b": ("m18",),
+        "83ddf1d977fd405caa468faad2b98a409de3b8cb4370bdb152d2350735c90fe7": ("m19",),
+        "4eb01dde39a6280c826ebfe98983654a1a5da4ab9f951e65b3b7eff15932d893": ("m20",),
+        "2b53870f35b37843a846347403e527f89f5c3438a3b829211febaf79509d3780": ("m20f",),
+        "971c15af0b7a4532e9750f96ca42f834abe3516ec319cbb8f5a788dc6392c41c": (
+            "m21",
+            "m22",
+        ),
+        "fb3acf521b0fa0d707b21b83a85ce37e7d82eacd53cb815f2bec1632f7567a2c": (
+            "m21f",
+            "m22f",
+        ),
+        "fe00bd0d0d9fb1dd5a683b26aad21d801ac2b0c2089e52e2114dd32165683e07": ("m23",),
+    }
+    # Bundles frozen at 2ac57b4 before the late-only M23 extension.
+    before_extension = {
+        "77ce72217fe513347ea9bb2020a06274a750803293372d5ee2729d7c7c14833e": legacy_base,
+        "88edb7237039dd022b3b85bc8accfaf3f1fced64c5cd99bd8db4d1e602a3611b": (
+            "m17b_open",
+        ),
+        "9c6046e8e8bbf58903887668264f21fd6dcd1332cf3c431f50a71ffbe2bd5a5a": (
+            "m18_open",
+        ),
+        "8e2818eaef420404751dffe2ddd074e58eaec908cff702ef1791774738525236": legacy_support,
+        "f3d9515813454e4a41b363c2deb622e7d70f82657fa93a0db935104def6ead40": legacy_local,
+        "da1bfc6a3b4e8f5fb44c0f391192403b362a5f698846677acded778feebc92d8": ("m17b",),
+        "3c1bf9911c77961621a62ef9e8b6dfe6566ff3f014c765fb9e199615ad3e914b": ("m18",),
+        "c984185fdfbaa2f098cccc2e03354c5ff56f32737817635e5d0fd1cec83a9893": ("m19",),
+        "9e5cbcc1e7d815b421ea0932514b5b4e787d5110fcfb7004ddd799a849108e2d": ("m20",),
+        "705f322c03d1e11bf931ab3b1ea6ebb3d52b1b6a2319a38c344c4d378518a5f7": ("m20f",),
+        "3eb5d63890ed9df70335ec74f6f7aa33f5b4fbba1b714c8156f8b501ff4ea961": (
+            "m21",
+            "m22",
+        ),
+        "b8cf9db0c015ab0324fe69f829e465df3c58ae91f2921faf98e30d2556c59805": (
+            "m21f",
+            "m22f",
+        ),
+    }
     before_refit = {
         "e35764430ac8d75013c3b84b99333de216118b61424c340c6243e6ae24435a27": legacy_base,
         "20669168f7fb45d25c9a4a9939ec4a71b545d28d93ca2aa604f8ab4ead5f474f": legacy_base,
-        "4287e312aafbddfa28dffece2f9085ff2f4d9cb142f267ca5650c48bd7b7c73e": ("m17b_open",),
-        "2545cb3992cfa839d902af06c927551f66ce3498957c5bf08504c496d81a9675": ("m17b_open",),
-        "e98d1da3ebda6afd50aacdc657a0fd10e5efa120dcf4759b3b7157ac31756a23": ("m18_open",),
-        "93395f1ec38e61c5074c0fc670c0eb8d42d30df67e89c7dbc752db378ce6b78d": ("m18_open",),
+        "4287e312aafbddfa28dffece2f9085ff2f4d9cb142f267ca5650c48bd7b7c73e": (
+            "m17b_open",
+        ),
+        "2545cb3992cfa839d902af06c927551f66ce3498957c5bf08504c496d81a9675": (
+            "m17b_open",
+        ),
+        "e98d1da3ebda6afd50aacdc657a0fd10e5efa120dcf4759b3b7157ac31756a23": (
+            "m18_open",
+        ),
+        "93395f1ec38e61c5074c0fc670c0eb8d42d30df67e89c7dbc752db378ce6b78d": (
+            "m18_open",
+        ),
         "2dee99552f3f0f033ac93e5fa6c94c397c585709ecea06ef6d2f9b9790fdb2c9": legacy_support,
         "2693f47a087a3f6ed109832a311cef36d579448e71b260279f054aae8211fa76": legacy_support,
         "45c943a870fb1c9667bddd69b28397becb9cacf17f4c6197d0cae0808000370b": legacy_local,
@@ -450,13 +560,18 @@ def verified(folder):
         "5784bb8b8af2c15c713e87887ee4b3dc78ef26dd294670e01e4455400002f313": ("m21f",),
         "ef79e7fea9c550e3ba2ad905a8dcb1f6d9038399f9f65b1d477440553e13897e": ("m21f",),
     }
-    if (
-        policy in before_refit.get(stamp, ())
+    archived = (
+        policy in before_posture.get(stamp, ())
+        or policy in before_extension.get(stamp, ())
+        or policy in before_refit.get(stamp, ())
         or policy in before_relief.get(stamp, ())
         or policy in before_brake.get(stamp, ())
         or policy in before_opening.get(stamp, ())
         or policy in before_active.get(stamp, ())
         or (not mixed and policy in previous.get(stamp, ()))
+    )
+    if same_sources(expected["sources"], header["sources"]) or (
+        archived and not set(tags).intersection(trial.stride_panel.SETS)
     ):
         expected["sources"] = header["sources"]
     require(
