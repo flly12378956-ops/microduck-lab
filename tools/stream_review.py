@@ -22,12 +22,27 @@ from tools import (
 require = reader.require
 
 
-def forward_check(sw, samples, *, policy="s42"):
+def forward_check(sw, samples, *, policy="s42", caution=False):
     """Check the 4.33 s causal extrapolation veto, including missing checks."""
     alarm, reason = sw["trigger_ms"], sw["reason"]
     x = sw["longitudinal_mm"]
+    if caution:
+        from sim import stride_caution as guard
+
+        require(policy == "m26", "caution requires M26")
+        if reason == guard.FRONT:
+            require(
+                alarm == 4330
+                and sw["evidence_ms"] == 4320
+                and x is not None
+                and guard.forward(sw["support_estimate"][0], x),
+                "wrong combined forward check",
+            )
     expected = samples > 433 and (
-        alarm is None or alarm > 4330 or reason == "longitudinal_fit"
+        alarm is None
+        or alarm > 4330
+        or reason == "longitudinal_fit"
+        or (caution and reason == guard.FRONT)
     )
     require((x is not None) == expected, "longitudinal check missing or spurious")
     if x is not None:
@@ -58,7 +73,7 @@ def releases(job, t, relay_kind):
     return schedule
 
 
-def chronology(job, policy, v, t, *, relay_kind=None):
+def chronology(job, policy, v, t, *, relay_kind=None, caution=False):
     sw = v["switch"]
     n, alarm = sw["planned_steps"], sw["trigger_ms"]
     finish = policy in trial.SUPPORT and v["stop_s"] is None
@@ -110,7 +125,12 @@ def chronology(job, policy, v, t, *, relay_kind=None):
                 alarm == (job.channel.ready(ev // 5) + 9) // 10 * 10, "stale choice"
             )
         if alarm < 14000:
-            if policy == "m26":
+            if caution:
+                from sim import stride_caution
+
+                require(policy == "m26", "wrong guard reference")
+                expected, target = stride_caution.choice(alarm // 10)
+            elif policy == "m26":
                 from sim import stride_focus
 
                 expected, target = stride_focus.choice(alarm // 10)
@@ -164,7 +184,7 @@ def chronology(job, policy, v, t, *, relay_kind=None):
             "support trigger",
         )
     if policy in trial.LOCAL:
-        forward_check(sw, v["samples"], policy=policy)
+        forward_check(sw, v["samples"], policy=policy, caution=caution)
     rescue = policy == "assist" and alarm is not None and 5220 <= alarm <= 5390
     require(sw.get("late_recovery", False) is rescue, "recovery flag")
     require(
@@ -218,7 +238,7 @@ def chronology(job, policy, v, t, *, relay_kind=None):
     return errors
 
 
-def describe(job, policy, record, *, relay_kind=None):
+def describe(job, policy, record, *, relay_kind=None, caution=False):
     v, t = record["metrics"], record["telemetry"]
     require(
         record["id"] == stream.identity(job)
@@ -273,7 +293,9 @@ def describe(job, policy, record, *, relay_kind=None):
         type(sat) is int and sat >= 0 and (t["first_sat_ms"] is None) == (sat == 0),
         "limit mismatch",
     )
-    errors = chronology(job, policy, v, t, relay_kind=relay_kind)
+    if caution:
+        require(policy == "m26", "wrong guard reference")
+    errors = chronology(job, policy, v, t, relay_kind=relay_kind, caution=caution)
     raw = score.reasons(v, n)
     require(v["duration_reasons"] == raw, "screen mismatch")
     physical = sorted(set(raw + routes.exact_errors(dist, raw_slip, n)))
