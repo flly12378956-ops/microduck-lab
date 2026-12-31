@@ -29,7 +29,7 @@ def _range_edges(gray, pix, side_px):
     )
 
 
-def read_tag(image, tag_id, calibration=None):
+def read_tag(image, tag_id, calibration=None, *, include_y=False):
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
     h, w = gray.shape
     params = cv2.aruco.DetectorParameters()
@@ -59,6 +59,9 @@ def read_tag(image, tag_id, calibration=None):
         range_m=None,
         range_error_m=None,
     )
+    if include_y:
+        cy = a[1] + u * (c[1] - a[1])
+        rec["y"] = float(2 * cy / h - 1)
     if calibration is None:
         return rec
     try:
