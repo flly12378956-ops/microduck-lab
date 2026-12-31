@@ -12,6 +12,8 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 ## 已拼装 · 第一次调试
 
+**R2 技术复核**　[根因与实验结果](docs/r2-lead-review.md) · [下一轮 Persistent 执行书](docs/r2-persistent.md) · [复算方法](docs/r2-causality.md)。三次左膝触限早于收步请求 483 ms。定时接收仅通过仿真小试，保留原步态控制器。已修复动作确认后重复使用旧观测的问题。
+
 **R2 最新步态复核**　[结果页](docs/stride-landing-results.html) · [M33 与 M34 的记录、失败行和复算命令](docs/stride-landing.md)。最后 648 条新输入中，两版都走满 179 条、提前收步 159 条、保持 306 条、失败 4 条。修复旧组的四步扭转没有提高新组走完率。暂不放行真机运动。
 
 **M30、M31、M32 对照**　[逐步查看 3,420 条仿真记录](docs/stride-hold-lab.html) · [结果、退步案例和复算命令](docs/stride-pitch-hold.md)。独立检验 648 条中，完整通过从 116 条升至 194 条，另有 145 条提前收步、306 条保持、3 条失败。旧组还出现了新增失败。仅供离线研究，未放行实机运动。

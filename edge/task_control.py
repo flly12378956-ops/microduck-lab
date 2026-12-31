@@ -40,6 +40,7 @@ class TaskController:
         self.captured = False
         self.arrived = False
         self.start_bounds = None
+        self.reobserve_after = None
         self.range_history = deque(maxlen=3)
         self.burst_seen = False
 
@@ -79,6 +80,13 @@ class TaskController:
         if self.locked or self.ticket is not None:
             return self.stop(reason)
         return self._request("hold", reason)
+
+    def _acquired(self, stamp, new_frame):
+        if new_frame:
+            if self.frames == 0:
+                self.first_frame = stamp
+            self.frames += 1
+        return self.frames >= 3 and stamp - self.first_frame >= 0.04
 
     def tick(self, now, obs):
         if self.mode == "stop" and self.fault:
@@ -172,11 +180,9 @@ class TaskController:
                 if self.locked:
                     return self.stop("gap_between_captures")
                 self.frames = 0
-            if self.frames == 0:
-                self.first_frame = stamp
-            self.frames += 1
             self.last_frame = stamp
-        if self.frames < 3 or stamp - self.first_frame < 0.04:
+        # After a ticket, check approach hazards and both source times before counting.
+        if self.reobserve_after is None and not self._acquired(stamp, new_frame):
             return self._request("hold", "acquiring_three_frames")
         self.locked = True
         if self.mode == "approach_tag":
@@ -258,9 +264,17 @@ class TaskController:
             if obs["gait_t"] <= self.busy_stamp:
                 return self.stop("gait_ack_not_newer")
             self.ticket = None
+            self.reobserve_after = now
             self.frames = 0
             self.range_history.clear()
             return self._request("hold", "burst_complete_reobserve")
+        if self.reobserve_after is not None:
+            # Both observations must originate after local confirmation of double support.
+            if min(obs["t"], obs["clear_t"]) <= self.reobserve_after:
+                return self._request("hold", "await_post_motion_observation")
+            if not self._acquired(obs["t"], new_frame):
+                return self._request("hold", "acquiring_three_frames")
+            self.reobserve_after = None
         if self.arrived:
             return self._request("hold", "standoff_reached")
         if not new_frame:
