@@ -1,5 +1,7 @@
 # 足底接触仿真与反馈试验
 
+查看 [84 步横向偏移和代价](../docs/stride-straight.md) 及[髋部、双腿与脚间隙复核](../docs/r2-m17b-clearance.md)。报告同时给出终点和途中最大的横向距离。
+
 新对照可按问题选择。[力矩余量和陀螺时序](../docs/stride-margin.md)解释为什么等到超限后再收步可能太迟。[100 Hz 目标调整](../docs/stride-host.md)和[200 Hz 插值与主机等待](../docs/stride-rate.md)保留了未改善的试验。没有实机数据时可以先做[资料预检演练](../docs/stream-ingress.md)。
 
 本轮复算入口为[连续 84 步和因素对照](../docs/stride-distance.md)、[S43 保护回放](../docs/stream-s43.md)、[发送抖动](../docs/stride-jitter.md)和[髋部与双脚间隙](../docs/r2-s43-clearance.md)。长程实验仅评估物理轨迹。主动预警和缩短动作仍以 14 秒的短程协议单独检查。

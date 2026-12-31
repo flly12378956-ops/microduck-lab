@@ -16,7 +16,7 @@ from sim import stride_distance as d, stride_heading as h, stride_cycles as trai
 from sim import stride_stream as stream, stride_cases as cases
 from tools import stride_trial as protocol, stride_review
 
-MODES = ("raw", "trim", "integral", "corrected")
+MODES = ("raw", "trim", "integral", *d.PROFILES)
 SEEDS = {"local": 561903401, "range": 720850291, "held": 991024271, "wide": 1163244313}
 FAMILIES = ("demo", "dev", "power", *SEEDS)
 require = stride_review.require
@@ -107,7 +107,7 @@ def manifest(family, steps, mode, workers):
         workers=workers,
         expected=len(inputs),
         family=family,
-        calibration=training.OBS if mode == "corrected" else None,
+        calibration=training.FITS.get(mode),
         input_sha=sha256(protocol.pack(inputs).encode()).hexdigest(),
         sources=sources,
         env=training.environment(),
@@ -118,7 +118,7 @@ def manifest(family, steps, mode, workers):
 
 
 def process(job, steps, mode, model):
-    if mode not in MODES or (model is not None) != (mode == "corrected"):
+    if mode not in MODES or (model is not None) != (mode in d.PROFILES):
         raise ValueError("policy/calibration mismatch")
     if mode in ("raw", "trim"):
         trial = d.simulate(
@@ -126,7 +126,11 @@ def process(job, steps, mode, model):
         )
     else:
         trial = d.simulate(
-            job, steps, controller=h.Heading(steps, model), noise=d.errors(job, steps)
+            job,
+            steps,
+            controller=h.Heading(steps, model),
+            noise=d.errors(job, steps),
+            profile=mode if mode in d.PROFILES else "corrected",
         )
     return dict(
         job=asdict(job),
@@ -170,7 +174,7 @@ def check(row, job, steps, mode):
             and t["yaw_deg"] <= 0.5
         )
         require(t["quiet"] is quiet, "incorrect rest label")
-    plan = d.reference(steps)
+    plan = d.reference(steps, mode if mode in d.PROFILES else "corrected")
     phases = [
         h.START + h.CYCLE * i
         for i in range(h.cycles(steps))
@@ -178,7 +182,7 @@ def check(row, job, steps, mode):
     ]
     records = v["actions"]
     require(
-        len(records) == (len(phases) if mode in ("integral", "corrected") else 0),
+        len(records) == (len(phases) if mode in ("integral", *d.PROFILES) else 0),
         "action count",
     )
     err = 0.0
@@ -192,7 +196,7 @@ def check(row, job, steps, mode):
                 a["tick"] == tick
                 and len(a["bias"]) == 3
                 and np.isfinite(a["bias"]).all()
-                and ((mode == "corrected" and i > 0) or not any(a["bias"])),
+                and ((mode in d.PROFILES and i > 0) or not any(a["bias"])),
                 "invalid timing or bias",
             )
             err = 0.65 * (a["yaw"] - 5.50) + 0.35 * err
@@ -336,11 +340,11 @@ def main():
         return
     if not a.mode or not a.family or a.steps is None or a.pair:
         p.error("need --mode, --family, --steps, no --pair")
-    if (a.mode == "corrected") != (a.cycles is not None):
-        p.error("only corrected requires --cycles")
+    if (a.mode in d.PROFILES) != (a.cycles is not None):
+        p.error("only calibrated modes require --cycles")
     workers = a.workers or 2
     header = manifest(a.family, a.steps, a.mode, workers)
-    model = training.load(a.cycles) if a.cycles is not None else None
+    model = training.load(a.cycles, profile=a.mode) if a.cycles is not None else None
     d.engine.build()
     worker = partial(process, steps=a.steps, mode=a.mode, model=model)
     tasks = jobs(a.family)

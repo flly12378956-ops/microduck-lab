@@ -17,13 +17,45 @@ def length(n):
     return 1400 + (heading.cycles(n) - 2) * heading.CYCLE
 
 
-def reference(n):
+PROFILES = ("corrected", "straight4", "straight6")
+
+
+def reference(n, profile="corrected", *, settling=True):
+    """Choose a fixed geometry before the run, never from a sensor or case label."""
+    if profile not in PROFILES or type(settling) is not bool:
+        raise ValueError("unknown cycle geometry")
     tab = routes.plan("s42", 12)
     if not np.array_equal(tab[757:888], tab[888:1019]):
         raise ValueError("no repeatable pair")
-    return np.vstack(
+    y = np.vstack(
         (tab[:888], np.tile(tab[757:888], (heading.cycles(n) - 2, 1)), tab[888:])
     )
+    if profile == "corrected":
+        return y
+    # Signed offsets are relative counts on model axes. Wrap each cosine
+    # across the pair boundary. Round the two pulses separately before adding.
+    four = profile == "straight4"
+    phase = np.arange(heading.CYCLE)
+    trim = np.zeros((heading.CYCLE, 10))
+    for axis, center, width, gain in (
+        (6, 22, 38, 6),
+        (6, 110, 36, -3) if four else (1, 83, 20, -3),
+    ):
+        k = (phase - center + 65) % heading.CYCLE - 65
+        trim[:, axis] += np.where(
+            abs(k) <= width, np.rint((1 + np.cos(np.pi * k / width)) * gain * 0.5), 0
+        )
+    for i in range(heading.cycles(n)):
+        at = heading.START + heading.CYCLE * i
+        y[at : at + heading.CYCLE] += trim * plant.TICK
+    if settling:
+        # Terminal trim starts after the last feedback decision. Exclude it
+        # from the training intervals which represent steady continued motion.
+        for axis, offset, gain in ((2, 54, -2), (8, -10, 2) if four else (3, 6, -4)):
+            p = np.zeros(10)
+            p[axis] = gain
+            routes.plans.g.gm.frozen.pulse(y, len(y) - 360 + offset, 24, p)
+    return y
 
 
 def adjust(table, tick, gain):
@@ -148,7 +180,18 @@ def _twist(raw):
     return [max(values, default=None) for values in peaks]
 
 
-def simulate(job, n, *, controller=None, noise=None, gains=None):
+def simulate(
+    job,
+    n,
+    *,
+    controller=None,
+    noise=None,
+    gains=None,
+    profile="corrected",
+    settling=True,
+):
+    if not settling and (gains is None or job.family != "cal" or n != 40):
+        raise ValueError("settling may only be omitted for calibration")
     size = length(n)
     if (
         (controller is None) != (noise is None)
@@ -176,9 +219,12 @@ def simulate(job, n, *, controller=None, noise=None, gains=None):
     m.geom_friction[:, 0] = a[1]
     if a[0] == 2:
         m.geom_friction[0, 0] = 0.005
-    commands = np.ascontiguousarray(
-        np.vstack((m.key_ctrl[0], reference(n))), dtype=np.float64
+    base = (
+        reference(n)
+        if profile == "corrected" and settling is True
+        else reference(n, profile, settling=settling)
     )
+    commands = np.ascontiguousarray(np.vstack((m.key_ctrl[0], base)), dtype=np.float64)
     if gains is not None:
         if len(gains) != heading.cycles(n):
             raise ValueError("incomplete gain sequence")

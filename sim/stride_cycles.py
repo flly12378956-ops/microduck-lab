@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
+from functools import partial
 from hashlib import sha256
 import multiprocessing as mp
 from pathlib import Path
@@ -20,6 +21,11 @@ from tools import stride_trial as protocol
 ROW = "020bdcc5f2cd2cf66e4f4620dbf37b7278153aa184d13cbde91ff64d496deda6"
 MOVES = "f2a913d8f2da4ea020ca38b7b2226fb9a5575e40521b902738e5ca46cf98dbe8"
 OBS = "852ec8526b47eb590cc3fcbbfaf4bf9302d0e069e0ce40080c7197b1e418a717"
+FITS = {
+    "corrected": OBS,
+    "straight4": "fd89848a36e85ae77bd945bf7d04f6f5574b4883b889cddf631f3566f27c1e43",
+    "straight6": "3a2fb4270dfc75d8a8dac7a3a1d666dd2361c795f2e554d1edead19252a1324f",
+}
 
 
 def sources():
@@ -79,9 +85,11 @@ def digest(array):
     return sha256(array.tobytes()).hexdigest()
 
 
-def run(job):
+def run(job, *, profile="corrected"):
     gains = sequence(job).tolist()
-    sample = d.simulate(stream.Job("cal", job), 40, gains=gains)
+    sample = d.simulate(
+        stream.Job("cal", job), 40, gains=gains, profile=profile, settling=False
+    )
     metrics = d.summarize(sample, 40)
     # Keep every trial. Landing count and saturation enforce the archived
     # training design only. All other errors remain visible in the log.
@@ -97,22 +105,24 @@ def run(job):
     return row, obs.reshape(16, h.WINDOW, 3)
 
 
-def verify(moves, obs, row):
+def verify(moves, obs, row, *, profile="corrected"):
+    if profile not in FITS:
+        raise ValueError("unknown calibration")
     for x, shape, dtype, key in (
         (row, (351,), np.int64, ROW),
         (moves, (351, 16), np.int64, MOVES),
-        (obs, (351, 16, h.WINDOW, 3), np.float64, OBS),
+        (obs, (351, 16, h.WINDOW, 3), np.float64, FITS[profile]),
     ):
         if x.shape != shape or x.dtype != dtype or digest(x) != key:
             raise ValueError("cycle calibration mismatch")
 
 
-def load(path):
+def load(path, *, profile="corrected"):
     with np.load(path, allow_pickle=False) as data:
         if set(data.files) != {"obs", "moves", "row"}:
             raise ValueError("unexpected arrays")
         moves, obs, row = data["moves"], data["obs"], data["row"]
-    verify(moves, obs, row)
+    verify(moves, obs, row, profile=profile)
     return h.fit(obs, moves)
 
 
@@ -120,6 +130,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--workers", type=int, default=2, choices=range(1, 9))
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--profile", choices=d.PROFILES, default="corrected")
     args = parser.parse_args()
     jobs = design()
     stamp = dict(
@@ -129,7 +140,8 @@ def main():
         env=environment(),
         hardware_output=False,
         steps=40,
-        obs=OBS,
+        obs=FITS[args.profile],
+        profile=args.profile,
         moves=MOVES,
         row=ROW,
         workers=args.workers,
@@ -143,7 +155,8 @@ def main():
         protocol.Log(args.out, stamp) as log,
         ProcessPoolExecutor(args.workers, mp_context=mp.get_context("fork")) as pool,
     ):
-        for i, (record, z) in enumerate(pool.map(run, jobs), 1):
+        work = partial(run, profile=args.profile)
+        for i, (record, z) in enumerate(pool.map(work, jobs), 1):
             log.append(record)
             failed.update(record["metrics"]["errors"])
             if z is not None:
@@ -157,7 +170,7 @@ def main():
         np.array(obs),
         np.array([j.row for j in jobs], dtype=np.int64),
     )
-    verify(moves, obs, row)
+    verify(moves, obs, row, profile=args.profile)
     with (args.out / "cycles.npz").open("xb") as f:
         np.savez(f, moves=moves, obs=obs, row=row)
     print("verified gyro digest", digest(obs))

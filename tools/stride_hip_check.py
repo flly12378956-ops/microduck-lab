@@ -1,7 +1,8 @@
 """Check simulated hip angles against reported R2 rear-head distance minima.
 
-Only the fixed S43 core branches are replayed. Private mesh distances are inputs
-to the bound. This module neither loads meshes nor controls hardware.
+Replay fixed S43 core branches or the recorded branches of 11 M17B bench cases.
+Neither the selector nor the meshes are needed. The bound uses reported geometry
+and assumes the same nominal assembly. This module has no hardware outputs.
 """
 
 import argparse
@@ -24,6 +25,18 @@ PLAN_SHA = {
     "12": "11a70d8da9e3a12ab42c978444c48692667a0ac93a271051922d1f80701666ea",
     "hold52": "1b8b62a69b64da1adcd112c9dc7a61602b9ea96f50618938e6aab297c6b5b62d",
     "hold252": "f8ac6516607d7f277b66f914aac8cf36e256cc6ce160e809d030d5855a87e32e",
+}
+# Bench row numbers are 1-based. A hold is the recorded hold table, not zeroed joints.
+M17B_BENCH = {
+    23: "12", 24: "12", 27: "hold252", 44: "12", 49: "12", 50: "6",
+    51: "12", 52: "2", 53: "2", 54: "2", 55: "hold52",
+}
+M17B_SHA = {
+    "2": "8c5eaa27439f746f24ffe41a64c1e723ed94d4c735e5a23e222a53087c35e0a1",
+    "6": "d1b2dce9ba8e38041cd1c3c35ecaeffffa0cafc6e215ec1cc3a2422d17854fb7",
+    "12": "61d72681daea363d68c017643168b0b7ace1f1018d046e14ee042ccc00de2ff6",
+    "hold52": PLAN_SHA["hold52"],
+    "hold252": PLAN_SHA["hold252"],
 }
 SURFACES = ("level", "strip", "pulse")
 COLUMNS = {"left": 7, "right": 12}
@@ -80,21 +93,60 @@ def replay(branch, terrain):
         raise RuntimeError("changed S43 reference table")
     row = next(x for x in forecast_scenarios.scenarios("core") if x["terrain"] == terrain)
     _, _, trace = forecast_scenarios.inputs(row)
-    model = r2_inertia.model("r2")
+    return _fixed(branch, row, trace, table)
+
+
+def m17b_bench(number):
+    """Post-hoc replay of the selected reduced-drive branch. No live decisions."""
+    from sim import drive_margin, stride_stream
+
+    if type(number) is not int or number not in M17B_BENCH:
+        raise ValueError("unknown M17B bench witness")
+    job = next(j for j in stride_stream.select("bench") if j.run.row == number)
+    if job.variant != "r2" or job.jitter or job.run.case["delay_ms"] != 4:
+        raise RuntimeError("unexpected M17B witness")
+    branch = M17B_BENCH[number]
+    if branch.startswith("hold"):
+        table = stride_routes.choose("m17b", int(branch[4:]) - 2)[1]
+    else:
+        table = stride_routes.plan("m17b", int(branch))
+    if stride_plans.digest(table) != M17B_SHA[branch]:
+        raise RuntimeError("changed M17B reference table")
+    drive = drive_margin.DriveMargin(torque_scale=0.90)
+    trace = stride_stream.signals(job).even
+    report = _fixed(branch, job.run.case, trace, table, drive)
+    return dict(report, bench_row=number, torque_scale=drive.torque_scale, policy_replayed=False)
+
+
+def _fixed(branch, row, trace, table, drive=None):
+    model = r2_inertia.model("r2", row.get("delta_g", 0), row.get("trunk_shift_mm", (0, 0, 0)))
     for side, index in COLUMNS.items():
         if int(model.joint(side + "_hip_yaw").qposadr[0]) != index:
             raise RuntimeError("unexpected R2 joint order")
-    if model.opt.timestep != 0.0005 or row.get("delay_ms") != 0:
+    if model.opt.timestep != 0.0005 or row.get("delay_ms") != (0 if drive is None else 4):
         raise RuntimeError("unexpected integration or delivery interval")
     poses = [model.key_qpos[0].copy()]
     step = mj.mj_step
+    limit = plant.force_limit if drive is None else drive.bind()
+    first_sat = None
+
+    def record_limit(m, d, goal):
+        nonlocal first_sat
+        saturated = limit(m, d, goal)
+        if saturated and first_sat is None:
+            first_sat = 0.5 * (len(poses) - 1)
+        return saturated
 
     def record(m, d):
         step(m, d)
         poses.append(d.qpos.copy())
 
     # Use a standalone process. The temporary recorder wraps the simulator globally.
-    with patch.object(plant, "model", return_value=model), patch.object(mj, "mj_step", record):
+    with (
+        patch.object(plant, "model", return_value=model),
+        patch.object(plant, "force_limit", record_limit),
+        patch.object(mj, "mj_step", record),
+    ):
         result = plant.run(
             feedback=stride_score.Fixed(table),
             gyro_trace=trace,
@@ -111,8 +163,9 @@ def replay(branch, terrain):
     return {
         **summarize_poses(q),
         "branch": branch,
-        "terrain": terrain,
-        "plan_sha256": PLAN_SHA[branch],
+        "terrain": row["terrain"],
+        "plan_sha256": stride_plans.digest(table),
+        **({"first_sat_ms": first_sat} if drive is not None else {}),
         "landings": len(result.footprint["landings"]),
         "saturated_substeps": int(result.saturated),
         "mujoco": mj.__version__,
@@ -122,10 +175,16 @@ def replay(branch, terrain):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--branch", choices=tuple(PLAN_SHA), default="12")
-    parser.add_argument("--terrain", choices=SURFACES, default="level")
+    parser.add_argument("--branch", choices=tuple(PLAN_SHA))
+    parser.add_argument("--terrain", choices=SURFACES)
+    parser.add_argument("--m17b-bench", type=int, choices=tuple(M17B_BENCH))
     args = parser.parse_args()
-    report = replay(args.branch, args.terrain)
+    if args.m17b_bench is None:
+        report = replay(args.branch or "12", args.terrain or "level")
+    else:
+        if args.branch is not None or args.terrain is not None:
+            parser.error("the bench witness already fixes branch and terrain")
+        report = m17b_bench(args.m17b_bench)
     print(json.dumps(report, sort_keys=True, indent=2, allow_nan=False))
     return 0 if all(report[s]["covered"] for s in COLUMNS) else 1
 
