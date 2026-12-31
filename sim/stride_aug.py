@@ -157,6 +157,9 @@ def main():
         sources["sim/" + file] = sha256(
             (Path(__file__).parent / file).read_bytes()
         ).hexdigest()
+    if a.plan == "m17b":
+        source = Path(__file__).with_name("stride_margin.py")
+        sources["sim/stride_margin.py"] = sha256(source.read_bytes()).hexdigest()
     meta = dict(
         source="calibration_only" if a.first else "augmented_calibration",
         seed=cases.FIT_SEED if a.first else SEED,

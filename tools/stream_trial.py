@@ -2,7 +2,7 @@
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from functools import lru_cache, partial
 from hashlib import sha256
 import multiprocessing as mp
@@ -18,6 +18,7 @@ from sim import stride_dispatch as dispatch, stride_stream as stream
 from sim import stride_plans as plans, stride_routes as routes
 from sim import stride_fast as engine, stride_score as score
 from sim import phase_kernel, stride_bank, stride_aug
+from sim.drive_margin import DriveMargin
 from tools import stride_trial as protocol, stride_run
 
 AUGMENT = "facf33c85d7c4e435c2c9222a9f59fc65d97289d80730d3719c6c1062c2b250b"
@@ -27,8 +28,10 @@ S41_BANK = "2aeffb514bf2706a1786845913f7cf27da1f68e91720b74a1e84f10568e2b217"
 S41_AUG = "caf1ce4306d76f94da7413aac47a5c836ecf0940649121774735db1bf6e82e37"
 S43_BANK = "ac05db8aa84a8f6daf93b57a804bbfb86e6691bbac991c86023853b1fa9b922b"
 S43_AUG = "45aaa7b8cf29133e3ce328bb5510d78b7578fc86b2f5d88766912987c7611d35"
-LOCAL = ("s42", "s43")
-OPEN = ("open", "s40_open", "s42_open", "s43_open")
+M17B_BANK = "860543677e2871611bab39ba6e4700ae98e580cc20094c472b6e4ac4ac72bda5"
+M17B_AUG = "8059fc8a5d1b5d5ff2098adf9e8d3393a9cbb306cf65464dee841d645720fd7f"
+LOCAL = ("s42", "s43", "m17b")
+OPEN = ("open", "s40_open", "s42_open", "s43_open", "m17b_open")
 POLICIES = dispatch.MODES + OPEN + ("assist", "s40", "s40d", *LOCAL)
 DUAL = ("pair", "assist", "s40d", *LOCAL)
 SUPPORT = ("assist", "s40", "s40d", *LOCAL)
@@ -37,8 +40,15 @@ BANKS = {
     "s40": S40_BANK,
     "s42": S41_BANK,
     "s43": S43_BANK,
+    "m17b": M17B_BANK,
 }
-AUXILIARY = {"e3": AUGMENT, "s40": S40_AUG, "s42": S41_AUG, "s43": S43_AUG}
+AUXILIARY = {
+    "e3": AUGMENT,
+    "s40": S40_AUG,
+    "s42": S41_AUG,
+    "s43": S43_AUG,
+    "m17b": M17B_AUG,
+}
 FILES = (
     "sim/stride_fast.py",
     "sim/stride_window.c",
@@ -63,12 +73,14 @@ def sources(policy="base"):
     extra = ("sim/stride_assist.py",) if policy in SUPPORT else ()
     if policy in LOCAL:
         extra += ("sim/stride_local.py",)
+    if policy in ("m17b", "m17b_open"):
+        extra += ("sim/stride_margin.py",)
     for name in (*FILES, *stride_run.FILES, *extra):
         out[name] = sha256((protocol.ROOT / name).read_bytes()).hexdigest()
     return out
 
 
-def select(tags, groups):
+def select(tags, groups, *, mixed_drive=False):
     if (
         not tags
         or len(set(tags)) != len(tags)
@@ -81,18 +93,31 @@ def select(tags, groups):
         if groups is not None and groups * 3 > len(part):
             raise ValueError("not enough triples")
         rows.extend(part if groups is None else part[: groups * 3])
-    return rows
+    if type(mixed_drive) is not bool:
+        raise ValueError("mixed_drive must be boolean")
+    if not mixed_drive:
+        return rows
+    # Only the plant changes. Keep gyro errors, receipt times and every other
+    # input paired. Alternate the execution order, never the controller.
+    paired = []
+    for i, job in enumerate(rows):
+        if job.run.drive != DriveMargin():
+            raise ValueError("mixed drive requires nominal input jobs")
+        low = replace(job, run=replace(job.run, drive=DriveMargin(torque_scale=0.90)))
+        paired.extend((low, job) if i % 2 else (job, low))
+    return paired
 
 
-def manifest(policy, families, groups, workers):
+def manifest(policy, families, groups, workers, *, mixed_drive=False):
     if policy not in POLICIES or type(workers) is not int or not 1 <= workers <= 12:
         raise ValueError("unknown replay")
-    rows = select(families, groups)
+    rows = select(families, groups, mixed_drive=mixed_drive)
     ids = [stream.identity(r) for r in rows]
     if len(set(ids)) != len(rows):
         raise ValueError("duplicate identities")
     return dict(
         schema=2,
+        **({"mixed_drive": True} if mixed_drive else {}),
         source="offline_gyro_stream",
         authorizes_motion=False,
         hardware_output=False,
@@ -283,7 +308,12 @@ def controller(policy, bank, augment, stats):
         from sim import stride_local as local
 
         prior, forward = local_prior(bank, augment, plan)
-        model = {"s42": local.S42, "s43": local.S43}[policy]
+        if policy == "m17b":
+            from sim.stride_margin import M17B
+
+            model = M17B
+        else:
+            model = {"s42": local.S42, "s43": local.S43}[policy]
         return model(
             base,
             stats,
@@ -340,6 +370,11 @@ def main():
     p.add_argument(
         "--groups", type=int, help="first N triples of each set, smoke tests only"
     )
+    p.add_argument(
+        "--mixed-drive",
+        action="store_true",
+        help="pair nominal and 90%% torque plants under the same fixed policy",
+    )
     p.add_argument("--workers", type=int, choices=range(1, 13), default=4)
     p.add_argument("--policy", required=True, choices=POLICIES)
     a = p.parse_args()
@@ -351,8 +386,10 @@ def main():
         p.error(
             "use --bank for protected policies and --augment for " + ", ".join(DUAL)
         )
-    rows = select(a.suite, a.groups)
-    meta = manifest(a.policy, a.suite, a.groups, a.workers)
+    rows = select(a.suite, a.groups, mixed_drive=a.mixed_drive)
+    meta = manifest(
+        a.policy, a.suite, a.groups, a.workers, mixed_drive=a.mixed_drive
+    )
     engine.build()
     start = time.perf_counter()
     if a.bank:

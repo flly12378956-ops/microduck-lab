@@ -31,7 +31,7 @@ def forward_check(sw, samples, *, policy="s42"):
     require((x is not None) == expected, "longitudinal check missing or spurious")
     if x is not None:
         require(type(x) in (int, float) and np.isfinite(x), "longitudinal diagnostic")
-    limit = {"s42": 1.0, "s43": 0.8}[policy]
+    limit = {"s42": 1.0, "s43": 0.8, "m17b": 0.8}[policy]
     refused = x is not None and abs(x) > limit
     require(
         (reason == "longitudinal_fit") == refused
@@ -301,9 +301,24 @@ def verified(folder):
     header, raw = reader.read_log(folder)
     policy = header["policy"]
     tags, groups = header["families"], header["groups"]
-    expected = trial.manifest(policy, tags, groups, header["workers"])
+    mixed = header.get("mixed_drive", False)
+    expected = trial.manifest(
+        policy, tags, groups, header["workers"], mixed_drive=mixed
+    )
     # Match a whole archived source set. Never mix individual file overrides.
+    legacy_local = ("s42", "s43")
+    legacy_support = ("assist", "s40", "s40d")
+    legacy_base = (
+        "base", "bridge", "pair", "open", "s40_open", "s42_open", "s43_open"
+    )
     previous = {
+        # Whole pre-M17B bundles for the two check_loaded_f00.py line endings.
+        "7a6ccf91ed5c1bb4885a836c9fd4898bd7f57267c784f304b6449ead49a1f32f": legacy_local,
+        "a4178944644da87ba94c887a921c3fd4cc104f4227a4190cc7a6f04aa25df97b": legacy_local,
+        "ae99de92bcdb04b54e2e953c6020e0a74230df8b98e74ca7b6e4d1301ee6c56b": legacy_support,
+        "a89b14b8923d1f715a21c9f23ac0d863bfb327abc72c116a97f861fb53f7f393": legacy_support,
+        "83e37f53085c2af645da6ff072fc25baf8c22a0d850a22a702cb15ec28930065": legacy_base,
+        "d10b1f17ce5159ed009bf8c5ebf3effc92db23eda9e3ae3162de62967f4b692b": legacy_base,
         # Whole source bundles from 956b408. The working and exported copies
         # differed only in CRLF versus LF on tools/check_loaded_f00.py.
         "6e9abcd6d6be34dd6b5a029d2d37e799e5afe91f12844fb04c62c14244a75ba4": ("s42",),
@@ -325,7 +340,7 @@ def verified(folder):
         ),  # 16d4602
     }
     stamp = sha256(protocol.pack(header["sources"]).encode()).hexdigest()
-    if policy in previous.get(stamp, ()):
+    if not mixed and policy in previous.get(stamp, ()):
         expected["sources"] = header["sources"]
     require(
         protocol.pack(header) == protocol.pack(expected),
@@ -333,7 +348,9 @@ def verified(folder):
     )
     return header, [
         describe(job, policy, row)
-        for job, row in zip(trial.select(tags, groups), raw, strict=True)
+        for job, row in zip(
+            trial.select(tags, groups, mixed_drive=mixed), raw, strict=True
+        )
     ]
 
 
@@ -371,7 +388,17 @@ def paired(before, rows):
 
 def report(folder, baseline=None):
     h, rows = verified(folder)
-    table = {k: statistics(g) for k, g in reader.groups(rows).items()}
+
+    def groups(data):
+        result = reader.groups(data)
+        if h.get("mixed_drive"):
+            for row in data:
+                key = f"torque_{row['drive']['torque_scale']:.2f}"
+                result[key].append(row)
+                result[f"{key}/{row['family']}"].append(row)
+        return result
+
+    table = {k: statistics(g) for k, g in groups(rows).items()}
     previous = None
     if baseline:
         old, prev = verified(baseline)
@@ -382,8 +409,8 @@ def report(folder, baseline=None):
             and h["policy"] not in trial.OPEN,
             "unmatched guard",
         )
-        index = reader.groups(prev)
-        for k, g in reader.groups(rows).items():
+        index = groups(prev)
+        for k, g in groups(rows).items():
             table[k]["paired"] = paired(index[k], g)
     return dict(
         policy=h["policy"],
