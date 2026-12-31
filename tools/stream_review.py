@@ -31,7 +31,8 @@ def forward_check(sw, samples, *, policy="s42"):
     require((x is not None) == expected, "longitudinal check missing or spurious")
     if x is not None:
         require(type(x) in (int, float) and np.isfinite(x), "longitudinal diagnostic")
-    limit = {"s42": 1.0, "s43": 0.8, "m17b": 0.8, "m18": 0.8, "m19": 0.8, "m20": 0.8}[policy]
+    require(policy in trial.LOCAL, "unrecognized longitudinal policy")
+    limit = 1.0 if policy == "s42" else 0.8
     refused = x is not None and abs(x) > limit
     require(
         (reason == "longitudinal_fit") == refused
@@ -96,7 +97,11 @@ def chronology(job, policy, v, t):
                 alarm == (job.channel.ready(ev // 5) + 9) // 10 * 10, "stale choice"
             )
         if alarm < 14000:
-            if policy == "m20":
+            if policy in trial.RELIEF:
+                from sim import stride_relief
+
+                expected, target = stride_relief.choice(alarm // 10)
+            elif policy in trial.BRAKE:
                 from sim import stride_brake as brake
 
                 expected, target = brake.choice(alarm // 10)
@@ -139,7 +144,7 @@ def chronology(job, policy, v, t):
         and sw["too_late"] is (target is None and alarm is not None),
         "missed branch",
     )
-    walk = routes.plan(trial.profile(policy), 12)
+    walk = trial.reference(policy)
     if target is None:
         fork = sent = None
         target = walk
@@ -397,8 +402,30 @@ def verified(folder):
         "526fbe4c99d58ae6c0fbebdb3d27f559ef5ad4c5e6a37d206108825916c512e8": ("m19",),
         "6b05839de802d22228c4a9a20b6b3da7d820be2982f95e9c6df2f4d51fdec65a": ("m19",),
     }
+    # Whole source bundles from 214280a before distinct execution references.
+    before_relief = {
+        "10134e73cc9e2cbd32445981bdaa8cbffe0d778abfee22a6a2c220b3aa93b891": legacy_base,
+        "d9def1a90c0fb6598c175c2cfb55c4000270227177d7c2cf5b8c051b52224ef9": legacy_base,
+        "8ebf0dee8cbbc42f36c879a93735c577fbe425499d3040f5a2a30dacc2c70a48": ("m17b_open",),
+        "a1438af2a209326e7ac12f736f7e4ac0cd10613a598bb254d9b2a8e9bc21e3b2": ("m17b_open",),
+        "b0f8ae553840efd5cb8af2151a2ec5a0bf6312aaf83d5a325e68fe9478853059": ("m18_open",),
+        "d89b06512b549c803f8b7e27111bafbf6b62abbdbd8205588589aca65d448772": ("m18_open",),
+        "3e05db1797401470797698a13f49a6e2b50c6b4310ea375cea6247a8bb8194fb": legacy_support,
+        "267d42389bf9bf52bf741a960bf27816fd6db4b71dd1bac299ef68d9a157855c": legacy_support,
+        "90ddba62bd68791eaa28cdc220221166e063c33b6e68af9d8c1577b51be4314e": legacy_local,
+        "cdf16b44cd6c3d556a74111c6d36a02a8f5e4b07131b21023d3b5569a2489806": legacy_local,
+        "c5b72e258819300d377f5ac05f575f2d0e8019a89a8088f859fed81dcbd51f0a": ("m17b",),
+        "bac184b425f3c0935e339db506f53e13eb9eaec4c36e6609448b874a40333e18": ("m17b",),
+        "43fe306f838d4a29297e04552ccbbe006e620d5debdcee74534717103042d49e": ("m18",),
+        "928bb30ae051f8ac7f1d0db37806b0b226d22e2045969f3f943402ba87897775": ("m18",),
+        "22018ce92fa963a9057c0c2efd68a4f9d2f52933d5d461a5a78af61a7c36d3fe": ("m19",),
+        "09387196c6fc5e1b0dc71fe8c4c05642fa0c0353c8b6728a4b115895ab028266": ("m19",),
+        "d83b7e579eb85147e6dbc77a763db9b7944985ca5eb31f0fdde2be154dec879c": ("m20",),
+        "b36340319e63dd240795bdf19f11bc00ae1f0fe44e4dd9638529304a84f50b2c": ("m20",),
+    }
     if (
-        policy in before_brake.get(stamp, ())
+        policy in before_relief.get(stamp, ())
+        or policy in before_brake.get(stamp, ())
         or policy in before_opening.get(stamp, ())
         or policy in before_active.get(stamp, ())
         or (not mixed and policy in previous.get(stamp, ()))

@@ -30,7 +30,9 @@ S43_BANK = "ac05db8aa84a8f6daf93b57a804bbfb86e6691bbac991c86023853b1fa9b922b"
 S43_AUG = "45aaa7b8cf29133e3ce328bb5510d78b7578fc86b2f5d88766912987c7611d35"
 M17B_BANK = "860543677e2871611bab39ba6e4700ae98e580cc20094c472b6e4ac4ac72bda5"
 M17B_AUG = "8059fc8a5d1b5d5ff2098adf9e8d3393a9cbb306cf65464dee841d645720fd7f"
-LOCAL = ("s42", "s43", "m17b", "m18", "m19", "m20")
+RELIEF = ("m21", "m21f")
+BRAKE = ("m20", "m20f", *RELIEF)
+LOCAL = ("s42", "s43", "m17b", "m18", "m19", *BRAKE)
 OPEN = ("open", "s40_open", "s42_open", "s43_open", "m17b_open", "m18_open")
 POLICIES = dispatch.MODES + OPEN + ("assist", "s40", "s40d", *LOCAL)
 DUAL = ("pair", "assist", "s40d", *LOCAL)
@@ -65,12 +67,21 @@ FILES = (
 def profile(policy):
     if policy not in POLICIES:
         raise ValueError("unknown policy")
-    if policy in ("m19", "m20"):
-        # Only the alarm responses change. Both policies reuse the M18 fits.
+    if policy in ("m19", *BRAKE):
+        # Calibration profile. M21's executed motion differs after 5.74 s.
         return "m18"
     if policy.removesuffix("_open") in LOCAL:
         return policy.removesuffix("_open")
     return "s40" if policy.startswith("s40") else "e3"
+
+
+def reference(policy):
+    """Executed twelve-step motion. Do not substitute its calibration table."""
+    if policy in RELIEF:
+        from sim import stride_relief
+
+        return stride_relief.motion(12)
+    return routes.plan(profile(policy) if policy in POLICIES else policy, 12)
 
 
 def sources(policy="base"):
@@ -78,13 +89,17 @@ def sources(policy="base"):
     extra = ("sim/stride_assist.py",) if policy in SUPPORT else ()
     if policy in LOCAL:
         extra += ("sim/stride_local.py",)
-    if policy == "m20":
+    if policy in ("m20f", "m21f"):
+        extra += ("sim/stride_fusion.py",)
+    if policy in RELIEF:
+        extra += ("sim/stride_relief.py",)
+    if policy in BRAKE:
         extra += ("sim/stride_brake.py",)
-    if policy in ("m19", "m20"):
+    if policy in ("m19", *BRAKE):
         extra += ("sim/stride_opening.py",)
-    if policy in ("m18", "m18_open", "m19", "m20"):
+    if policy in ("m18", "m18_open", "m19", *BRAKE):
         extra += ("sim/stride_active.py",)
-    if policy in ("m17b", "m17b_open", "m18", "m18_open", "m19", "m20"):
+    if policy in ("m17b", "m17b_open", "m18", "m18_open", "m19", *BRAKE):
         extra += ("sim/stride_margin.py",)
     for name in (*FILES, *stride_run.FILES, *extra):
         out[name] = sha256((protocol.ROOT / name).read_bytes()).hexdigest()
@@ -140,7 +155,7 @@ def manifest(policy, families, groups, workers, *, mixed_drive=False):
         sources=sources(policy),
         primary=None if policy in OPEN else BANKS[profile(policy)],
         secondary=AUXILIARY[profile(policy)] if policy in DUAL else None,
-        reference=plans.digest(routes.plan(profile(policy), 12)),
+        reference=plans.digest(reference(policy)),
         workers=workers,
         python=platform.python_version(),
         numpy=np.__version__,
@@ -260,7 +275,7 @@ def measure(trial, control, times, guarded, plan="e3"):
     sw = control.status()
     n = sw["planned_steps"]
     val = score.motion(trial, n)
-    first, sent = plans.first(sim.controls, routes.plan(plan, 12))
+    first, sent = plans.first(sim.controls, reference(plan))
     limit = (
         sim.stop_time * 1000 if sim.stop_time is not None else len(sim.controls) * 10
     )
@@ -319,7 +334,22 @@ def controller(policy, bank, augment, stats):
         from sim import stride_local as local
 
         prior, forward = local_prior(bank, augment, plan)
-        if policy == "m20":
+        if policy in RELIEF:
+            from sim.stride_relief import M21
+
+            model = M21
+            if policy == "m21f":
+                from sim.stride_fusion import M20F
+
+                class M21F(M21, M20F):
+                    """Ablation. Change only M21's fusion on samples 389..396."""
+
+                model = M21F
+        elif policy == "m20f":
+            from sim.stride_fusion import M20F
+
+            model = M20F
+        elif policy == "m20":
             from sim.stride_brake import M20
 
             model = M20
@@ -367,7 +397,7 @@ def process(job, *, policy, bank, augment):
     )
     if policy in SUPPORT and e.sim.stop_time is None:
         control.finish()
-    val, summary = measure(e, control, arrivals, guarded, profile(policy))
+    val, summary = measure(e, control, arrivals, guarded, policy)
     trace = e.extra()
     trace.update(
         demand_Nm=e.audit["demand_Nm"],
@@ -410,9 +440,7 @@ def main():
             "use --bank for protected policies and --augment for " + ", ".join(DUAL)
         )
     rows = select(a.suite, a.groups, mixed_drive=a.mixed_drive)
-    meta = manifest(
-        a.policy, a.suite, a.groups, a.workers, mixed_drive=a.mixed_drive
-    )
+    meta = manifest(a.policy, a.suite, a.groups, a.workers, mixed_drive=a.mixed_drive)
     engine.build()
     start = time.perf_counter()
     if a.bank:

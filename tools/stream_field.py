@@ -275,7 +275,7 @@ def single(index, entry, signals, weights, policy, bank, augment):
         np.allclose(sim.sim.gyro[0], value.even[0], rtol=0, atol=1e-10),
         "首样本与注入不符。",
     )
-    metrics, summary = trial.measure(sim, channel, times, True, trial.profile(policy))
+    metrics, summary = trial.measure(sim, channel, times, True, policy)
     return dict(
         index=index,
         mass_case=key,
