@@ -110,7 +110,11 @@ def chronology(job, policy, v, t, *, relay_kind=None):
                 alarm == (job.channel.ready(ev // 5) + 9) // 10 * 10, "stale choice"
             )
         if alarm < 14000:
-            if policy == "m25":
+            if policy == "m26":
+                from sim import stride_focus
+
+                expected, target = stride_focus.choice(alarm // 10)
+            elif policy == "m25":
                 from sim import stride_trim
 
                 expected, target = stride_trim.choice(alarm // 10)

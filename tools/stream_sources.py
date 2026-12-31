@@ -6,6 +6,8 @@ source bundles are pinned separately for every supported experiment.
 """
 
 _PRE_TRIM = {
+    "8c792b380492519d87c386cd93433e609c9696405a7b51e89756438d49fbdb86": ("m25",),
+    "51f50db401e64260cf9d276d2a8c274ae3fdaf7ee8d5e6ac31b3dab2481389c8": ("m25",),
     "dfab2f8e951e013471c23bf570e900a11260e377cf351f24d5879c0ba3a88019": (
         "base",
         "bridge",
@@ -79,6 +81,8 @@ _PRE_TRIM = {
 }
 
 _PRE_TRIM_RELAY = {
+    "24179fafd53b918dee88544432d680138e59cc543e12c41a39d3eed7d593cd96": ("m25",),
+    "a7900127bb7caa5d4ac60638073e6a40ed6ccbb8cad44f65613f9ed15fd91a98": ("m25",),
     "0f8a740ab83916ee54f2eafc8c6e12e4ff92d9df7fad2789bada62b84aa7ea83": ("m20",),
     "64d8d621a0d7e9290f72dc7ebf3d7844d598743d3c22c7cfcae41c52cb1ba1d0": ("m20",),
     "b77c80df8c1134c63bd8a33ac5c78d839f46f794e676407e82290026cd79b076": ("m20f",),

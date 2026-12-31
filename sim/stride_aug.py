@@ -19,6 +19,10 @@ ROWS = 1296
 
 def reference(plan):
     """Select a calibration motion, independently of the decision policy."""
+    if plan == "m26":
+        from sim import stride_focus
+
+        return stride_focus.full()
     if plan == "m25":
         from sim import stride_trim
 
@@ -150,7 +154,7 @@ def read(folder, profile, *, first=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "--plan", required=True, choices=(*routes.PROFILES, "m21", "m24", "m25")
+        "--plan", required=True, choices=(*routes.PROFILES, "m21", "m24", "m25", "m26")
     )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument(
@@ -176,21 +180,24 @@ def main():
         sources["sim/" + file] = sha256(
             (Path(__file__).parent / file).read_bytes()
         ).hexdigest()
-    if a.plan in ("m24", "m25"):
+    if a.plan == "m26":
+        source = Path(__file__).with_name("stride_focus.py")
+        sources["sim/stride_focus.py"] = sha256(source.read_bytes()).hexdigest()
+    if a.plan in ("m24", "m25", "m26"):
         for file in (
             "stride_extension.py",
             "stride_posture.py" if a.plan == "m24" else "stride_trim.py",
         ):
             source = Path(__file__).with_name(file)
             sources["sim/" + file] = sha256(source.read_bytes()).hexdigest()
-    if a.plan in ("m21", "m24", "m25"):
+    if a.plan in ("m21", "m24", "m25", "m26"):
         for file in ("stride_relief.py", "stride_brake.py", "stride_opening.py"):
             source = Path(__file__).with_name(file)
             sources["sim/" + file] = sha256(source.read_bytes()).hexdigest()
-    if a.plan in ("m18", "m21", "m24", "m25"):
+    if a.plan in ("m18", "m21", "m24", "m25", "m26"):
         source = Path(__file__).with_name("stride_active.py")
         sources["sim/stride_active.py"] = sha256(source.read_bytes()).hexdigest()
-    if a.plan in ("m17b", "m18", "m21", "m24", "m25"):
+    if a.plan in ("m17b", "m18", "m21", "m24", "m25", "m26"):
         source = Path(__file__).with_name("stride_margin.py")
         sources["sim/stride_margin.py"] = sha256(source.read_bytes()).hexdigest()
     meta = dict(
