@@ -109,6 +109,19 @@ def run_arm(arm, job, times, kind, bank, augment):
     signals = stream.signals(job)
     require(signals.stats.lag_ticks == 1, "need native IMU")
     v = init_policy(arm, signals, bank, augment)
+    return measured(arm, job, times, kind, signals, v)
+
+
+def measured(arm, job, times, kind, signals, v):
+    """Integrate an already fitted policy, keeping a single common evaluator."""
+    require(kind in ("direct", "anchored"), "unknown relay")
+    require(signals.stats.lag_ticks == 1, "need native IMU")
+    if arm == "m29":
+        from sim import stride_takeoff as early
+
+        require(type(v) is early.M29, "expected the calibrated takeoff policy")
+    else:
+        require(arm in ARMS, "unknown policy")
     cls = trial.dispatch.Queue if kind == "direct" else clock.Committed
     control = cls(v, signals.channel)
     run = trial.engine.rollout(
@@ -122,12 +135,16 @@ def run_arm(arm, job, times, kind, bank, augment):
     alert = state["trigger_ms"]
     activated = bool(getattr(v, "relieved", False))
     ref = exp.reference(alert) if activated else m26.full()
+    if arm == "m29":
+        ref = early.full()
     require(v.walk is ref, "unrecognized walk")
     path = ref
     if alert is not None and alert < 14000:
         choose = (
             exp.option if activated else (m26.choice if arm == "m26" else m27.choice)
         )
+        if arm == "m29":
+            choose = early.choice
         steps, branch = choose(alert // 10)
         require(
             n == steps and state["switched"] == (branch is not None),
