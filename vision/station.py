@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import math
 import sys
 import time
 from pathlib import Path
@@ -10,35 +9,40 @@ import cv2
 
 P = Path(__file__).resolve().parent
 sys.path.insert(0, str(P.parent / "edge"))
-from task_control import TaskController
+from task_control import TaskController, finite
 from safety_guard import MotionGuard
 from guard_watch import Watchdog
 from camera_source import StampedCamera
 from marker import read_tag
 
 
+TELEMETRY_FIELDS = (
+    "imu_t",
+    "tilt_deg",
+    "head_t",
+    "head_yaw_deg",
+    "gait_t",
+    "support",
+    "gait_state",
+    "gait_ticket",
+    "clear_t",
+    "path_clear",
+    "estop",
+    "fault",
+)
+
+
+def _feedback(record):
+    if not isinstance(record, dict):
+        return {}
+    return {k: record[k] for k in TELEMETRY_FIELDS if k in record}
+
+
 def telemetry(path):
     if path is None:
         return {}
     try:
-        record = json.loads(path.read_text(encoding="utf8"))
-        if not isinstance(record, dict):
-            return {}
-        keys = (
-            "imu_t",
-            "tilt_deg",
-            "head_t",
-            "head_yaw_deg",
-            "gait_t",
-            "support",
-            "gait_state",
-            "gait_ticket",
-            "clear_t",
-            "path_clear",
-            "estop",
-            "fault",
-        )
-        return {k: record[k] for k in keys if k in record}
+        return _feedback(json.loads(path.read_text(encoding="utf8")))
     except (OSError, ValueError, TypeError):
         return {}
 
@@ -60,21 +64,30 @@ def process(
         from PIL import Image
 
         image = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
-        det = session.process(image, stamp, detector.detect(image))
+        detections = detector.detect(image)
+        try:
+            det = session.process(image, stamp, detections)
+        except ValueError:
+            # Invalid or replayed exposure. Preserve the station's stop/lease path.
+            det = dict(target=None, quality_ok=False, needs_reselect=True)
         obj = det["target"]
     else:
         obj = read_tag(bgr, tag_id, calibration)
         det = dict(marker=obj)
-    obs = dict(sensor, t=stamp, motion_ok=False)
+    obs = dict(_feedback(sensor), t=stamp, motion_ok=False)
     if obj:
-        obs.update(obj)
+        for key in ("target_id", "x", "confidence", "range_m", "range_error_m"):
+            if key in obj:
+                obs[key] = obj[key]
+    if mode == "frame_person":
+        obs.update(quality_ok=det.get("quality_ok"), needs_reselect=det.get("needs_reselect"))
     # Do not count inference time or disk I/O as additional observation freshness.
     decision_time = now() if callable(now) else now
     for clock, fields in [("head_t", ["head_yaw_deg"]), ("gait_t", ["support", "gait_state"])]:
         last = obs.get(clock)
         if (
-            type(last) not in (int, float)
-            or not math.isfinite(last)
+            not finite(last)
+            or not finite(decision_time)
             or not 0 <= decision_time - last <= 0.15
         ):
             for key in fields:

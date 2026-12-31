@@ -5,7 +5,9 @@ from uuid import uuid4
 
 
 def finite(value):
-    return type(value) in (float, int) and isfinite(value)
+    return (type(value) is int and abs(value) <= 2**53) or (
+        type(value) is float and isfinite(value)
+    )
 
 
 LEASE_S = 0.100

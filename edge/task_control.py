@@ -31,6 +31,8 @@ class TaskController:
         self.first_frame = None
         self.locked = False
         self.last_frame = None
+        self.seen_frame = None
+        self.frame_values = None
         self.feedback_times = {}
         self.person_x = None
         self.last_centered = None
@@ -93,12 +95,23 @@ class TaskController:
             for flag in ("estop", "fault"):
                 if obs.get(flag, False) is not False:
                     return self.stop(flag)
-            if approach and ("estop" not in obs or "fault" not in obs):
-                return self._unavailable("interlock_status_missing")
         if not isinstance(obs, dict) or not fresh(now, obs.get("t"), 0.25):
             return self._unavailable("camera_stale")
-        if self.last_frame is not None and obs["t"] < self.last_frame:
+        # Even a frame with no target advances the camera clock.
+        stamp = obs["t"]
+        if self.seen_frame is not None and stamp < self.seen_frame:
             return self.stop("camera_out_of_order")
+        new_frame = stamp != self.seen_frame
+        self.seen_frame = stamp
+        if new_frame:
+            self.frame_values = None
+        new_clearance = False
+        if approach and fresh(now, obs.get("clear_t"), 0.25):
+            previous = self.feedback_times.get("clear_t")
+            if previous is not None and obs["clear_t"] < previous:
+                return self.stop("clearance_clock")
+            new_clearance = obs["clear_t"] != previous
+            self.feedback_times["clear_t"] = obs["clear_t"]
         for source, age in (("imu", 0.12), ("head", 0.15), ("gait", 0.15)):
             key = source + "_t"
             # Legacy stationary exercises provide just the IMU time. Once a
@@ -112,6 +125,8 @@ class TaskController:
             if stamp < self.feedback_times.get(key, stamp):
                 return self.stop(source + "_clock")
             self.feedback_times[key] = stamp
+        if approach and ("estop" not in obs or "fault" not in obs):
+            return self._unavailable("interlock_status_missing")
         if not finite(obs.get("tilt_deg")):
             return self._unavailable("imu_stale")
         if abs(obs["tilt_deg"]) > 8:
@@ -125,10 +140,8 @@ class TaskController:
         if self.ticket is None and (gait != "idle" or support != "double"):
             return self.stop("unowned_motion_or_unstable_support")
         person = self.mode == "frame_person"
-        if person and (
-            obs.get("needs_reselect", False) is not False or obs.get("quality_ok", True) is not True
-        ):
-            return self.stop("person_reselection_required")
+        if obs.get("needs_reselect", False) is not False or obs.get("quality_ok", True) is not True:
+            return self.stop("person_reselection_required" if person else "target_reselection_required")
         if (
             obs.get("target_id") != self.target
             or not finite(obs.get("confidence"))
@@ -139,7 +152,14 @@ class TaskController:
         if not finite(x) or not -1 <= x <= 1:
             return self._unavailable("invalid_target_position")
         stamp = obs["t"]
-        new_frame = self.last_frame != stamp
+        values = (x, obs["confidence"])
+        if self.mode == "approach_tag":
+            values += tuple(
+                obs[k] if finite(obs.get(k)) else None for k in ("range_m", "range_error_m")
+            )
+        if self.frame_values is not None and self.frame_values != values:
+            return self.stop("camera_frame_conflict")
+        self.frame_values = values
         if person:
             # x spans [-1, 1]. The detector's horizontal association limit is
             # 0.20 of the image width. An unchanged track label is not identity.
@@ -160,7 +180,7 @@ class TaskController:
             return self._request("hold", "acquiring_three_frames")
         self.locked = True
         if self.mode == "approach_tag":
-            return self._approach(now, obs, x, gait, support, new_frame)
+            return self._approach(now, obs, x, gait, support, new_frame, new_clearance)
         yaw = obs["head_yaw_deg"]
         if abs(yaw) > 8:
             return self.stop("head_feedback_outside_working_range")
@@ -194,7 +214,7 @@ class TaskController:
             return self._request("capture", "save_this_frame", frame_t=stamp, target_id=self.target)
         return self._request("hold", "target_centered")
 
-    def _approach(self, now, obs, x, gait, support, new_frame):
+    def _approach(self, now, obs, x, gait, support, new_frame, new_clearance):
         z = obs.get("range_m")
         error = obs.get("range_error_m")
         if (
@@ -210,9 +230,6 @@ class TaskController:
             return self._request("hold", "forward_not_enabled")
         if obs.get("path_clear") is not True or not fresh(now, obs.get("clear_t"), 0.25):
             return self._unavailable("path_blocked_or_unknown")
-        if obs["clear_t"] < self.feedback_times.get("clear_t", obs["clear_t"]):
-            return self.stop("clearance_clock")
-        self.feedback_times["clear_t"] = obs["clear_t"]
         if abs(x) > 0.10 or abs(obs["head_yaw_deg"]) > 2:
             return self._unavailable("marker_not_on_body_axis")
         if z - error < 0.45:
@@ -227,6 +244,9 @@ class TaskController:
             if gait == "busy":
                 if not matches:
                     return self.stop("wrong_gait_ticket")
+                if obs["gait_t"] <= self.issued_at:
+                    return self.stop("gait_ack_predates_request")
+                self.busy_stamp = obs["gait_t"]
                 self.burst_seen = True
                 return self._request("monitor", "executing", ticket=self.ticket)
             if not self.burst_seen:
@@ -235,6 +255,8 @@ class TaskController:
                 return self._request("monitor", "await_gait_ack", ticket=self.ticket)
             if not matches or support != "double":
                 return self.stop("missing_settled_gait_ack")
+            if obs["gait_t"] <= self.busy_stamp:
+                return self.stop("gait_ack_not_newer")
             self.ticket = None
             self.frames = 0
             self.range_history.clear()
@@ -243,7 +265,10 @@ class TaskController:
             return self._request("hold", "standoff_reached")
         if not new_frame:
             return self._request("hold", "await_new_image")
-        # Only count distinct exposures for which the current path was clear.
+        # A frozen path sample cannot corroborate several exposures.
+        if not new_clearance:
+            self.range_history.clear()
+            return self._request("hold", "await_new_clearance")
         self.range_history.append((min(obs["t"], obs["clear_t"]), z, z - error, z + error))
         stamps, values, lows, highs = zip(*self.range_history)
         if (

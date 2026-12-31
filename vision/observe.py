@@ -3,19 +3,11 @@
 import argparse
 import hashlib
 import json
-import math
 import time
 from collections import Counter, deque
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
-import torch
-from torchvision.models.detection import (
-    ssdlite320_mobilenet_v3_large,
-    SSDLite320_MobileNet_V3_Large_Weights,
-)
-from torchvision.transforms.functional import pil_to_tensor
 
 HERE = Path(__file__).resolve().parent
 WEIGHT = Path("private") / "ssdlite320_mobilenet_v3_large_coco-a79551df.pth"
@@ -26,16 +18,25 @@ class Detector:
     def __init__(self, device="cuda", weight=WEIGHT):
         if hashlib.sha256(Path(weight).read_bytes()).hexdigest() != DIGEST:
             raise ValueError("Detector weights do not match published file")
+        import torch
+        from torchvision.models.detection import (
+            ssdlite320_mobilenet_v3_large,
+            SSDLite320_MobileNet_V3_Large_Weights,
+        )
+
         self.device = torch.device(device)
         self.names = SSDLite320_MobileNet_V3_Large_Weights.DEFAULT.meta["categories"]
         self.net = ssdlite320_mobilenet_v3_large(weights=None, weights_backbone=None)
         self.net.load_state_dict(torch.load(weight, weights_only=True, map_location="cpu"))
         self.net.to(self.device).eval()
 
-    @torch.inference_mode()
     def detect(self, image, threshold=0.55):
-        frame = pil_to_tensor(image.convert("RGB")).to(self.device, dtype=torch.float32).div_(255)
-        prediction = self.net([frame])[0]
+        import torch
+        from torchvision.transforms.functional import pil_to_tensor
+
+        with torch.inference_mode():
+            frame = pil_to_tensor(image.convert("RGB")).to(self.device, dtype=torch.float32).div_(255)
+            prediction = self.net([frame])[0]
         mask = prediction["scores"] >= threshold
         boxes = prediction["boxes"][mask].cpu().tolist()
         scores = prediction["scores"][mask].cpu().tolist()
@@ -52,6 +53,19 @@ def observation_quality(image):
     return contrast >= 25 and 15 <= np.mean(gray) <= 242
 
 
+def _valid_person(box, w, h):
+    score = box.get("confidence")
+    coords = box.get("xyxy")
+    if (
+        type(score) not in (float, int) or not 0.70 <= score <= 1
+        or not isinstance(coords, (list, tuple)) or len(coords) != 4
+        or not all(type(v) in (int, float) for v in coords)
+    ):
+        return False
+    left, top, right, bottom = coords
+    return 0 <= left < right <= w and 0 <= top < bottom <= h
+
+
 class Session:
     def __init__(self):
         self.recent = deque(maxlen=3)
@@ -60,7 +74,13 @@ class Session:
         self.last = None
 
     def process(self, image, stamp, detections):
-        if not math.isfinite(stamp) or (self.last is not None and stamp <= self.last):
+        if (
+            type(stamp) not in (int, float)
+            or not 0 <= stamp <= 2**53
+            or (self.last is not None and stamp <= self.last)
+        ):
+            self.lost = True
+            self.recent.clear()
             raise ValueError("Capture times must increase")
         if self.last is not None and stamp - self.last > 0.35:
             self.recent.clear()
@@ -76,9 +96,13 @@ class Session:
             for k in counts
             if len(self.recent) == 3 and all(row[k] for row in self.recent)
         }
-        persons = [x for x in detections if x["label"] == "person" and x["confidence"] >= 0.70]
+        # A weak second detection can be the original subject during a crossing.
+        # An ambiguous view, including the first frame, needs a new selection.
+        persons = [x for x in detections if x["label"] == "person"]
+        if len(persons) > 1:
+            self.lost = True
         selected = None
-        if quality and len(persons) == 1 and not self.lost:
+        if quality and len(persons) == 1 and not self.lost and _valid_person(persons[0], w, h):
             p = persons[0]
             l, u, r, b = p["xyxy"]
             box = np.array([l / w, u / h, r / w, b / h])
@@ -104,6 +128,8 @@ class Session:
 
 
 def main():
+    from PIL import Image
+
     ap = argparse.ArgumentParser(description=__doc__)
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--images", nargs="+", type=Path)
