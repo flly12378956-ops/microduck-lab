@@ -1,0 +1,265 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Microduck P0 · 主机定时对照</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:68px}body{margin:0;background:#f4f7f8;font:16px/1.77 system-ui,"Microsoft YaHei",sans-serif;color:#1b3243;overflow-wrap:anywhere}main,nav div,header>div{max-width:1030px;padding:0 23px;margin:auto}
+header{background:#102b3c;color:#f3fbff;padding:36px 0 32px}small{letter-spacing:1.1px;font:700 13px/1.5 system-ui;color:#00726e}header small{color:#8bebe0}h1,h2,h3{line-height:1.32;letter-spacing:-.02em}h1{font-size:clamp(27px,4.3vw,41px);margin:12px 0 6px}header p{color:#c9dfe7;margin:0}a{color:#006963;text-decoration-thickness:1px;text-underline-offset:3px}nav{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #d6e0e2}nav div{display:flex;gap:24px;align-items:center;min-height:53px}nav a{font-size:15px;font-weight:650;text-decoration:none}nav a:last-child{margin-left:auto}a:hover,a:focus{text-decoration:underline}
+article,section{background:#fff;border:1px solid #d9e3e6;padding:clamp(16px,4vw,39px);margin:23px 0;border-radius:14px}h2{font-size:23px;margin:34px 0 14px}h2.topic{font-size:29px;margin:6px 0 14px}h3{font-size:19px}p{margin:12px 0}strong{color:#102b3c}li+li{margin-top:8px}ol,ul{padding-left:1.3em}
+.table,pre{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;font-size:15px;width:100%;min-width:620px;line-height:1.58}td,th{padding:11px 13px;border-bottom:1px solid #dce6e9;text-align:left;vertical-align:top}th{color:#164b53;background:#e5f3f1}tr:nth-child(even){background:#f6f9fb}th:first-child,td:first-child{font-weight:600;min-width:110px}
+pre{padding:17px 20px;color:#d2f2ef;background:#143041;border-radius:8px;font-size:14px}code{font-family:Consolas,monospace}blockquote{margin:14px 0;padding:6px 19px;border-left:4px solid #13877c;background:#eef8f6}
+.meter{display:flex;height:16px;overflow:hidden;border-radius:5px;margin:19px 0 12px}.meter i{flex:var(--n);background:var(--c)}.legend{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.legend b{font-size:26px;line-height:1.2;display:block;color:var(--c)}.legend div{border-left:3px solid var(--c);padding:0 10px}.note{font-size:14px;color:#486171}.bar{display:flex;align-items:baseline;gap:12px;margin:6px 0}.bar span{width:110px}.bar b{width:76px;white-space:nowrap}.bar em{flex:1;background:#e6eef1;border-radius:3px;height:12px;overflow:hidden}.bar i{display:block;background:#157f76;height:100%;width:var(--n)}footer{padding:4px 0 50px}section p:last-child{margin-bottom:0}
+@media(max-width:640px){nav div,main,header>div{padding:0 12px}nav div{gap:10px;justify-content:space-between}nav a{font-size:13px}nav a:last-child{margin:0}section,article{margin:14px 0}.legend{grid-template-columns:1fr 1fr;gap:13px}.bar span{width:85px}.bar b{width:63px}.bar{font-size:14px;gap:6px}h2.topic{font-size:24px}body{font-size:15px}table{font-size:14px}}
+@media print{nav{display:none}article,section{border:0;padding:0;break-before:page}section:first-of-type{break-before:auto}header{padding:0}header,header p,header small{color:#143041}body{background:white;font-size:11pt}table{font-size:9pt;min-width:0}pre{white-space:pre-wrap;color:black}tr,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}.meter,.bar,.legend{print-color-adjust:exact}}
+select,button{font:inherit;color:#14465a;background:#f1f6f7;border:1px solid #b7cdd1;border-radius:6px;padding:6px 12px;max-width:100%;cursor:pointer}button:focus,button:hover{background:#d1ece7}button[aria-pressed=true]{background:#116861;color:#fff}select{width:100%;margin:10px 0;background:white;padding:9px}label{font-weight:bold}.tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:13px}.duo div{padding:14px 15px;border-top:3px solid #db9746;background:#f8f6f1}.duo b{display:block;font-size:19px}
+#cases table{min-width:0;width:100%}#cases table td,#cases table th{padding:7px;text-align:center;min-width:0}#cases table tr td:first-child,#cases table th:first-child{text-align:left}
+#cases h3{margin-bottom:4px}#cases .table{margin:7px auto}.fail{color:#a93a2f;font-weight:bold}.ok{color:#087769;font-weight:bold}.hold{color:#486171;font-weight:bold}.short{color:#9d6100;font-weight:bold}
+.bar span{width:138px}.bar b{width:75px;text-align:right}
+@media(max-width:640px){.duo{display:block}.duo div{margin-top:9px}#cases table td,#cases table th{padding:6px 2px}#cases table{font-size:12px;table-layout:fixed}.bar span{width:92px}.bar b{width:57px}.tools button{font-size:13px;padding:5px 9px}}
+</style>
+<header id="top"><div><small>MICRODUCK　/　R2　·　P0 离线筛查</small><h1>主机定时让走满十二步的案例增加了 9 条</h1><p>96 个配对场景　·　288 次 MuJoCo 物理积分　·　198.71 秒　·　未连接真机</p></div></header>
+<nav><div><a href="#cases">逐条对照</a><a href="#result">结果与复算</a><a href="#plan">冻结设计</a><a href="#top">回顶部</a></div></nav>
+<main><section><small>72 条新输入　/　通过原标准的完整十二步</small><h2 class="topic">主机定时　11 / 72</h2>
+<div class="bar"><span>A　直接交付</span><em><i style="--n:2.7777777777777777%;background:#667e96"></i></em><b>2 / 72</b></div><div class="bar"><span>B　主机定时</span><em><i style="--n:15.277777777777779%;background:#087769"></i></em><b>11 / 72</b></div><div class="bar"><span>C　理想接收</span><em><i style="--n:25%;background:#648aab"></i></em><b>18 / 72</b></div>
+<p>原方案走满 2 条，B 新增 9 条，未丢掉原先通过的案例。B 另外有 31 条提前收步、30 条保持。C 假设接收端能定时释放指令，现有硬件未验证此能力。</p>
+<div class="duo"><div><b>收益集中在 2 / 6 个背景</b>另外四个背景都没有走满。只建议扩大离线验证，保留默认控制器。</div><div><b>第 70 条扭转接近上限</b>短收时达到 0.498308°。旧例另有 7 条失败仍然存在。</div></div>
+</section>
+<section id="cases"><small>逐行核查　/　24 条回归和对照 ＋ 72 条新输入</small><h2 class="topic">同一输入对比三种交付方式</h2>
+<div class="tools"><button data-n="26">26 主机抖动</button><button data-n="27">27 链路抖动</button><button data-n="70">70 接近超限</button><button data-n="8">8 左膝触限</button><button data-n="11">11 条带超扭</button></div>
+<label><select aria-label="选择仿真行" id="sel"></select></label>
+<div class="tools"><button id="prev">← 上一条</button><button id="next">下一条 →</button><span id="where" class="note"></span></div>
+<div aria-live="polite" id="compare"></div><p class="note">完整表示交替走满 12 步且满足所有判据。提前收步和保持另计。间隔误差为模拟目标到达间隔与 10 ms 的最大绝对差。未形成两次落脚时不计算步间隔。</p></section>
+<article id="result"><small>MICRODUCK　/　01</small><h2 class="topic">结果与复算</h2><p><a href="#plan">冻结协议</a> · <a href="../tools/p0_screen.py">P0 复算程序</a> · <a href="../timing/p0_clock.py">时间检查</a> · <a href="stride-protocol.md">原步态判据</a></p>
+<p><strong>建议只扩大离线验证。</strong> 在 72 条新配对输入中，直接交付完整走满 2 条，主机按固定时刻交付走满 11 条，净增加 9 条。两组均改善，原先走满的 2 条都保留。全部收益集中在六个背景中的两个。旧例仍有 7 条硬失败。继续保留原 M34 作为默认比较基线，禁止把此实验当作真机控制器。</p>
+<h2>改动在哪里</h2>
+<ol>
+<li>在 <a href="../timing/p0_clock.py">独立时钟层</a> 中分别记录采样、读取完成、解码、发布、规划和入队时间。每条新观测只消费一次。样本到达后、发布前，控制器还不能使用。序号乱序、非有限值、缺帧、过期、漏拍、时钟回退、规划或交付越过本拍 10 ms 截止时会锁止，丢弃待交付项。第零拍只用于预置初始姿态。</li>
+<li>保留 <a href="../tools/landing_trial.py">原始 M34 决策及评分</a>。新候选只改变主机内的准备与交付日程。锁定将来两拍的目标，独立处理规划完成与发布唤醒的先后关系。主机只看本地时钟和本地事件，无法看到传输后的延迟。实际仿真仍通过原队列检查有限的带噪陀螺值，未开放真实姿态、地面、受力、质量或未来输入。接收和评估使用独立时间表。</li>
+<li>保留 <a href="../sim/stride_relay.py">原接收端定时对照</a>。沿用原 20 ms 分叉约束，额外记录估算计划完成至模拟首个差异目标生效的时间。B 在新组的最小这一间隔是 21.75 ms。任何回执和机械位置未知时都不填值。S6 原记录若只有读取完成时间，不能据此填写解码或发布时刻。独立 <code>FifoAdapter</code> 只接收已有记录和另行提供的同步时间戳，保留 FIFO 可见区间，真实采样时刻仍标为未知。没有修改采集程序。</li>
+</ol>
+<h2>原物理规则和四类结果</h2>
+<p>R2 固定上身模型，原 10 轴、0.5 ms 积分、14 秒运行。完整要求 12 步交替、每步至少 20 mm、相邻落脚至多 700 ms、最严格的脚掌扭转 ≤0.50°、滑移 ≤2 mm、零力矩饱和，满足报警响应及尾段稳定等原规则。提前收步和保持不计作完整。下表依次列出 <strong>完整 / 提前收步 / 保持 / 失败</strong>。</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>输入</th>
+<th align="right">A 直接交付</th>
+<th align="right">B 主机定时</th>
+<th align="right">C 模拟接收端定时</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>历史和对照 24 条</td>
+<td align="right">1 / 7 / 9 / 7</td>
+<td align="right">1 / 7 / 9 / 7</td>
+<td align="right">7 / 4 / 6 / 7</td>
+</tr>
+<tr>
+<td>新开发组 1，36 条</td>
+<td align="right">1 / 15 / 20 / 0</td>
+<td align="right">5 / 18 / 13 / 0</td>
+<td align="right">8 / 22 / 6 / 0</td>
+</tr>
+<tr>
+<td>新开发组 2，36 条</td>
+<td align="right">1 / 16 / 19 / 0</td>
+<td align="right">6 / 13 / 17 / 0</td>
+<td align="right">10 / 10 / 16 / 0</td>
+</tr>
+<tr>
+<td>仅新输入 72 条</td>
+<td align="right">2 / 31 / 39 / 0</td>
+<td align="right">11 / 31 / 30 / 0</td>
+<td align="right">18 / 32 / 22 / 0</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>B 的走满比例由 2.78% 到 15.28%，净增 12.50 个百分点。9 条原先短收的轨迹变成完整，另有 9 条原地保持变成短收。总短收数仍为 31，其中 30 次两步、1 次四步。仍有 <strong>61/72</strong> 条没走满。</li>
+<li>新增完整的行号是 26、28、30、32、62、64、65、66、68。保持转短收为 45、47、50、52、53、54、56、81、83。本表使用 P0 行号，从 1 开始。</li>
+<li>只看 B 的 11 条完整轨迹，最短步长 20.5327 mm，最长间隔 669 ms，扭转峰值 0.459445°，最大滑移 1.4844 mm。各极值可能来自不同轨迹。</li>
+<li>历史第 44 号背景的 530、531、534 仍出现左膝触限，533 仍超扭。edge 的 94–96 仍触限。对应本轮 8、9、12、11 和 19–21 行。旧资料无法区分主机与链路耗时，所有抖动都留在主机交付以后，A 和 B 的结果逐项相同。旧问题没被算作修复。</li>
+</ul>
+<h2>抖动发生在哪里，决定方案有没有用</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>每项六条新背景</th>
+<th align="right">A 完整</th>
+<th align="right">B 完整</th>
+<th align="right">C 完整</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>固定时间</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>只改变主机准备时长</td>
+<td align="right">0</td>
+<td align="right">2</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>同样的波动改在通信链路</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>准备波动加 W28</td>
+<td align="right">0</td>
+<td align="right">2</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>准备波动加低摩擦条带</td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td>准备波动加慢 IMU 通道</td>
+<td align="right">0</td>
+<td align="right">2</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>准备波动加高 IMU 噪声</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>准备波动加驱动降额</td>
+<td align="right">0</td>
+<td align="right">2</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>主机、链路混合波动</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>混合波动再加唤醒迟到</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>混合波动加低摩擦条带</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td>组合压力</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+</tbody></table></div>
+<p><strong>第 26、27 行解释了原因。</strong> 两行的 A 有完全相同的到达序列和物理结果，都在 4,330 ms 请求两步收回。在 26 行，抖动发生在主机准备阶段，B 将生效间隔的最大误差从 2 ms 降到 0，走满 12 步。在 27 行，抖动发生在交付之后，B 无法消除它，仍然两步收回。C 两行都完成。没有证据说明现有舵机或通信板实现了 C。</p>
+<p><strong>第 70 行保留为反例。</strong> 加入唤醒迟到后，A、B 都只走两步。虽然最大间隔误差从 5 ms 降至 3 ms，脚掌峰值扭转从 0.396537° 增至 0.498308°，仅余 0.001692°。降低时序抖动不保证接触更稳定。短收也必须保留每一种扭转检查。</p>
+<p><strong>不能把 4 ms 当成硬件门槛。</strong> 六个背景各有 12 个相关变体，B 每个背景的完整数净增依次为 4、0、0、5、0、0。两个受益背景的标称总延迟都为 4 ms，但质量、摩擦和抖动形式也同步变化。将六个背景等权有放回重抽六次，枚举 46,656 种有序组合，净增的 2.5% 与 97.5% 分位数为 0 和 26.39 个百分点。此为事后描述，样本小且分布未标定，不具备实机通过率含义。</p>
+<h2>验证和代价</h2>
+<ul>
+<li>基线 <code>90247cf</code>，筛查源码 <code>e6b9b29</code>，Git 树 <code>751e292661eb9d0b0e1058ea77bb971274628c24</code>。Linux，Python 3.12.3，NumPy 2.4.1，MuJoCo 3.10.0。CPU 三进程，各数学库单线程。核心实验 96 行 × 3 组，288 次物理积分，198.711 秒，达到数量上限即停止。准备、回归、生成交付件时间另计。没有追加参数搜索、学习或独立终评。</li>
+<li>先核对历史 4 组和原重量、视觉记录。完整流程在改动前后都通过 26 个阶段。第一阶段分别发现 890、923 项，各按默认设置跳过 37 项可选测试。新增 33 项均通过。对归档的 28 份历史分支结果做了摘要核对。11 种故意篡改的临时副本都被复核程序拒绝，包含伪造回执、隐藏未完成状态和错报类别。</li>
+<li>三轮各 60 秒虚拟空载与三轮各 60 秒虚拟负载，合计 36,000 个规划时隙。模拟负载下 A 主机交付间隔 P99 为 11.948–12.017 ms，B 为 10.586–10.598 ms。仿真中读取到发布的延时来自人为设定，虚拟负载没有运行真实摄像头推理。不能将结果标为 Jetson 性能。</li>
+<li>本次 <code>rows.jsonl</code> 的 SHA-256 为 <code>0734661481d9196a17b8142dc0811da082efd1ca0bf0fe0b96e6e4cd4627b8d5</code>。逐行耗时随机器改变。复算核对去掉耗时后的结果、时钟和输入，不强求新一轮的整个文件字节一致。</li>
+</ul>
+<h2>离线复算</h2>
+<p>在仓库根目录进入 <a href="stride-engine.md">Linux 仿真环境</a>。先运行以下检查。使用交付目录的 <code>evidence/screen</code> 可直接复核已有日志，只有 GitHub 源码时请先完成下一段的标定与新建实验。时钟与调度对照不需要串口、相机、GPU、联网或真实传感器。</p>
+<pre><code class="language-bash">export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -B -m unittest discover -s tests -p &#39;test_p0*.py&#39;
+python -B -m timing.p0_replay
+python -B -m tools.p0_screen review evidence/screen
+python -B -m tools.p0_screen trace 26 &gt; /tmp/p0-trace26.json
+python -B -m tools.p0_screen trace 27 &gt; /tmp/p0-trace27.json
+</code></pre>
+<p><code>trace</code> 只还原冻结输入的纳秒时序，仿真接收端延迟另以毫秒记录。字段 <code>chosen_sample</code> 表示本拍可用的最后一个样本，M34 按序处理已发布的样本。字段 <code>queued</code> 是这一拍规划产生的入队时刻，<code>prepared_by</code> 指定此拍 B 交付的目标来自哪一次更早的规划。不能把同一行的 <code>queued</code> 和 <code>host_send</code> 当成同一目标的先后时刻。第零和第一拍目标预置。</p>
+<h3>重新进行物理积分时使用新目录</h3>
+<p>这是复现实验的命令，单独运行会重新消耗算力。若已具备 M34 的 <code>calibration/cal31</code>，直接将 <code>fit</code> 指向该目录。完全没有标定库才执行 <code>hold_fit</code>，标定计算另计，不能当成筛查结果。</p>
+<pre><code class="language-bash">set -eu
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+mkdir -p runs
+d=$(mktemp -d runs/p0.XXXXXXXX)
+fit=&quot;${P0_FIT:-$d/cal31}&quot;
+if [ ! -d &quot;$fit&quot; ]; then
+    python -B -m tools.hold_fit --workers 3 --out &quot;$fit&quot;
+fi
+code=0
+python -B -m tools.p0_screen run --workers 3 --fit &quot;$fit&quot; --out &quot;$d/screen&quot; || code=$?
+if [ &quot;$code&quot; -ne 0 ] &amp;&amp; [ &quot;$code&quot; -ne 3 ]; then exit &quot;$code&quot;; fi
+python -B -m tools.p0_screen review &quot;$d/screen&quot;
+exit &quot;$code&quot;
+</code></pre>
+<p><code>run</code> 返回 3 表示发现新增硬失败，停止并保留轨迹。其他非零状态需核实，不得把截断日志算成完成。正常结束只代表程序完成。是否进入下一轮看 <code>expand</code>，不赋予真机运动权限。</p>
+<h2>扩大前还缺什么</h2>
+<ol>
+<li>对同一重量、同一摩擦、同一噪声和同一种抖动逐项交叉测试不同标称延迟，单独改变主机与链路各自承担的比例。保留 70 行和原 7 条失败。使用新开发组，不动最终独立测试集。</li>
+<li>实机侧以后需区分读完、可见、计划、入队、实际提交和位置反馈。现阶段无需给舵机通电。仅有主机发送时间或 ACK 时，链路与执行时刻仍应标为未知。</li>
+<li>本轮不更换硬件、不改默认控制器。即使之后时序方案可用，也要单独解决左膝触限、条带扭转和真实重量分布。</li>
+</ol>
+</article><article id="plan"><small>MICRODUCK　/　02</small><h2 class="topic">冻结设计</h2><p>基线为 <code>90247cf</code>。仅限离线仿真。沿用 <a href="stride-protocol.md">M34 原规则</a>、<a href="r2-persistent.md">R2 任务书</a> 和 <a href="r2-lead-review.md">时序反例</a>。不改动作和阈值，不使用设备。验证问题是主机准备时间变化时，提前准备目标、每拍在固定相位释放能否提高完整步数，并且在抖动位于链路时是否仍有效。</p>
+<h2>查看新物理结果前固定</h2>
+<ul>
+<li>首轮 96 个配对输入，每行共 3 次从静止开始的物理积分，合计最多 288 次。仅一个新候选 B。上限 900 秒，从 run 开始算，含标定库校验、编译和失败。三工进程，每个 BLAS 单线程。完成本行复核以后再投入下一行。既有标准回归和无动力学的时序测试单列。</li>
+<li>1–6 为 clock-a 第 25、27、29 和 clock-b 第 37、39、41 行，先复现直接和定时两种旧时钟。7–18 为原 fresh 第 529–540 行。19–21 复现 edge 第 94–96 行最早触限，22 为 priority 第 44 行晚报警。23 和 24 为 timing 的 50、51 行，覆盖 W28 和条带。旧例共 28 个已知分支用完整原始结果的摘要逐字节核对。原先只知道总延迟，不主张能用主机消除其中的抖动，故将旧延迟全留在交付之后。</li>
+<li>25–60、61–96 为两个开发检查点，种子 360120071 和 360120953，各三种新背景，每个背景 12 个配对工况。相同物理背景不计作多次独立采样。每组变量为无抖动、准备抖动、链路抖动、W28、条带、慢通道、高噪声、驱动降额、混合、唤醒迟到、混合条带、组合压力。质量、偏移、摩擦、噪声、时钟和每拍路径均由 <a href="../sim/p0_panel.py">输入生成器</a> 固定。输入加时间证据的 SHA-256 为 <code>65770bb10bf4f164cb4f38567d245abcf413572d6fa17a618bff78ab57243e97</code>。</li>
+<li>任一对照新增失败、新增违规类型、增加触限子步、提前触限即结束本轮。核验冲突或超时视作未完成。每个新组 36 行，完整数净增 1 条即超过 2 个百分点。两个检查点均未达到且失败不减，停止该方向。建议扩大试验还需两组合计完整数增加、保持不增、B 无新增失败且分叉生效距估计计划结束不少于 20 ms。不能用模拟 C 的改善给 B 加分，不启动终评或学习。</li>
+</ul>
+<h2>三个时钟</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>计划和主机交付</th>
+<th>模拟链路</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A 直接</td>
+<td>本拍准备完成加唤醒迟到</td>
+<td>到达即用</td>
+</tr>
+<tr>
+<td>B 绝对时刻</td>
+<td>前两拍初始目标固定。第 k 拍在主机内锁定 k+2 的目标。第一个准备完成时刻确定相位。其后每个主机交付时刻为相位 + 拍号 × 10 ms + 该拍唤醒迟到。</td>
+<td>与 A 相同的逐包链路延迟，到达即用</td>
+</tr>
+<tr>
+<td>C 理想接收端</td>
+<td>沿用早 20 ms 锁定、早 10 ms 模拟发送的旧对照</td>
+<td>保留 A 的延迟序列，接收端按首包相位定时释放</td>
+</tr>
+</tbody></table></div>
+<p>B 只复用原有 <code>Committed</code> 在内存中锁定未来两拍的检查，进入物理引擎的时间表来自 <strong>B 主机交付加原链路</strong>，没有接收端缓存。A 和 B 的新工况中计划和入队共用 1–3 ms 合成准备时间，其中前 75% 计做计划，后 25% 计入队。发包线程的迟到在两组中逐拍相同。未假设发送等于机械执行。host 和 link 工况具有完全相同的 A 总延迟，仅改变抖动归属。主机不得预知链路延迟。</p>
+<p>时钟层用单调纳秒，保留读取、解码、发布、消费、规划与模拟交付。仿真通道把已有的接收至可见时长平分成解码和发布两段，不代表实测。策略只接收已经发布、按序且有限的陀螺值。启动第零拍使用预先固定的姿态。旧 S6 若仅有 read_done，无法还原解码和发布时间。FIFO 的可见区间不能代替硬件采样时刻。没有回执或机械位置证据时均为空。</p>
+<p>原评分仍从决定拍到首个浮点分叉至少 20 ms。额外单列估计计划结束到第一个不同目标在模拟器生效的间隔。所有资料为离线、固定上身、足底接触假设。</p>
+</article>
+
+<footer class="note">仅有模拟数据。未运行强化学习、独立终评或机器人动作。</footer></main><script>
+const data=[["clock-a / 25",0,5,["short",2,"early_load_residual","",0.426136,0.829364,0,21.53895986358305,618,4,2510],["short",2,"early_load_residual","",0.426136,0.829364,0,21.53895986358305,618,4,2510],["complete",12,null,"",0.4466621714297571,1.4405263721924573,0,20.921878345036895,666,0,null]],["clock-a / 27",0,5,["short",2,"early_load_residual","",0.426136,0.829364,0,21.53895986358305,618,4,2510],["short",2,"early_load_residual","",0.426136,0.829364,0,21.53895986358305,618,4,2510],["short",4,"history","",0.41138,1.5603679698156843,0,21.417098840307244,657,0,5400]],["clock-a / 29",0,5,["short",2,"early_load_residual","",0.426136,0.829364,0,21.53895986358305,618,4,2510],["short",2,"early_load_residual","",0.426136,0.829364,0,21.53895986358305,618,4,2510],["short",4,"history","",0.4252643091890057,1.6054015054462267,0,21.417098840307244,657,0,5400]],["clock-b / 37",0,3,["hold",0,"lateral_envelope","",0.22779,0.385551,0,null,null,4,2500],["hold",0,"lateral_envelope","",0.22779,0.385551,0,null,null,4,2500],["complete",12,null,"",0.485251,1.363469,0,20.884935143750116,665,0,null]],["clock-b / 39",0,3,["hold",0,"lateral_envelope","",0.22779,0.385551,0,null,null,4,2500],["hold",0,"lateral_envelope","",0.22779,0.385551,0,null,null,4,2500],["complete",12,null,"",0.455061,1.3780822418535237,0,20.90254890570309,664,0,null]],["clock-b / 41",0,3,["hold",0,"lateral_envelope","",0.22779,0.385551,0,null,null,4,2500],["hold",0,"lateral_envelope","",0.22779,0.385551,0,null,null,4,2500],["complete",12,null,"",0.424382,1.4876233912414634,0,21.04002429413143,662,0,null]],["fresh / 529",0,7,["complete",12,null,"",0.4328,1.3915455798906258,0,21.12066710077565,664,0,null],["complete",12,null,"",0.4328,1.3915455798906258,0,21.12066710077565,664,0,null],["complete",12,null,"",0.4328,1.3915455798906258,0,21.12066710077565,664,0,null]],["fresh / 530",0,7,["failed",2,"forward_envelope","saturation",0.45885201209531756,0.764958,1,21.190301313541035,627,0,4330],["failed",2,"forward_envelope","saturation",0.45885201209531756,0.764958,1,21.190301313541035,627,0,4330],["failed",2,"forward_envelope","saturation",0.45885201209531756,0.764958,1,21.190301313541035,627,0,4330]],["fresh / 531",0,7,["failed",2,"forward_envelope","saturation",0.45885201209531756,0.764958,1,21.190301313541035,627,0,4330],["failed",2,"forward_envelope","saturation",0.45885201209531756,0.764958,1,21.190301313541035,627,0,4330],["failed",2,"forward_envelope","saturation",0.45885201209531756,0.764958,1,21.190301313541035,627,0,4330]],["fresh / 532",0,7,["short",4,"history","",0.467908,1.440654209635591,0,21.197259920586276,660,0,5210],["short",4,"history","",0.467908,1.440654209635591,0,21.197259920586276,660,0,5210],["short",4,"history","",0.467908,1.440654209635591,0,21.197259920586276,660,0,5210]],["fresh / 533",0,7,["failed",6,"streak","twist",0.567129,1.4553722972116359,0,21.197259920586276,660,0,5980],["failed",6,"streak","twist",0.567129,1.4553722972116359,0,21.197259920586276,660,0,5980],["failed",6,"streak","twist",0.567129,1.4553722972116359,0,21.197259920586276,660,0,5980]],["fresh / 534",0,7,["failed",2,"forward_envelope","saturation",0.45885201209531756,0.764958,1,21.190301313541035,627,0,4330],["failed",2,"forward_envelope","saturation",0.45885201209531756,0.764958,1,21.190301313541035,627,0,4330],["failed",2,"forward_envelope","saturation",0.45885201209531756,0.764958,1,21.190301313541035,627,0,4330]],["fresh / 535",0,7,["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500]],["fresh / 536",0,7,["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500]],["fresh / 537",0,7,["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500]],["fresh / 538",0,7,["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500]],["fresh / 539",0,7,["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500]],["fresh / 540",0,7,["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500],["hold",0,"support_fit","",0.22881445571498316,0.396348,0,null,null,0,2500]],["edge / 94",0,0,["failed",2,"streak","saturation",0.4287436908384547,1.0830998080415097,899,21.011750635194716,630,0,3720],["failed",2,"streak","saturation",0.4287436908384547,1.0830998080415097,899,21.011750635194716,630,0,3720],["failed",2,"streak","saturation",0.4287436908384547,1.0830998080415097,899,21.011750635194716,630,0,3720]],["edge / 95",0,0,["failed",2,"streak","saturation",0.4287436908384547,1.0830998080415097,899,21.011750635194716,630,0,3720],["failed",2,"streak","saturation",0.4287436908384547,1.0830998080415097,899,21.011750635194716,630,0,3720],["failed",2,"streak","saturation",0.4287436908384547,1.0830998080415097,899,21.011750635194716,630,0,3720]],["edge / 96",0,0,["failed",2,"streak","saturation",0.4287436908384547,1.0830998080415097,899,21.011750635194716,630,0,3720],["failed",2,"streak","saturation",0.4287436908384547,1.0830998080415097,899,21.011750635194716,630,0,3720],["failed",2,"streak","saturation",0.4287436908384547,1.0830998080415097,899,21.011750635194716,630,0,3720]],["priority / 44",0,6,["short",6,"streak","",0.4418477659886093,1.549794,0,21.185166357631623,660,0,6010],["short",6,"streak","",0.4418477659886093,1.549794,0,21.185166357631623,660,0,6010],["short",6,"streak","",0.4418477659886093,1.549794,0,21.185166357631623,660,0,6010]],["timing / 50",0,4,["short",2,"history","",0.3132633698669344,0.8324607322652474,0,21.322319144574234,626,2,4330],["short",2,"history","",0.3132633698669344,0.8324607322652474,0,21.322319144574234,626,2,4330],["complete",12,null,"",0.36792249373391656,1.349940437629465,0,21.18588489462081,668,0,null]],["timing / 51",0,4,["short",2,"history","",0.3132633698669344,0.8324607322652474,0,21.322319144574234,626,2,4330],["short",2,"history","",0.3132633698669344,0.8324607322652474,0,21.322319144574234,626,2,4330],["complete",12,null,"",0.407517,1.371601498851513,0,20.969360650219482,664,0,null]],["恒定延迟",1,4,["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null]],["主机准备抖动",1,4,["short",2,"history","",0.41566047922956545,1.0454421877755962,0,21.340172174424087,628,2,4330],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null]],["链路抖动",1,4,["short",2,"history","",0.41566047922956545,1.0454421877755962,0,21.340172174424087,628,2,4330],["short",2,"history","",0.41566047922956545,1.0454421877755962,0,21.340172174424087,628,2,4330],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null]],["摩擦突降",1,4,["short",2,"history","",0.41566047922956545,1.0454421877755962,0,21.340172174424087,628,2,4330],["complete",12,null,"",0.43675709797441614,1.4004751275529,0,20.746988443167467,669,0,null],["complete",12,null,"",0.43675709797441614,1.4004751275529,0,20.746988443167467,669,0,null]],["低摩擦条带",1,4,["short",2,"history","",0.41566047922956545,1.0454421877755962,0,21.340172174424087,628,2,4330],["short",4,"history","",0.369532,1.428453203536652,0,21.380283258950065,656,0,5400],["short",4,"history","",0.369532,1.428453203536652,0,21.380283258950065,656,0,5400]],["慢 IMU 通道",1,4,["short",2,"history","",0.41566047922956545,1.0454421877755962,0,21.340172174424087,628,2,4330],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null]],["高 IMU 噪声",1,4,["hold",0,"opening","",0.170223,0.181557,0,null,null,2,500],["hold",0,"opening","",0.170078,0.181557,0,null,null,0,500],["hold",0,"opening","",0.170078,0.181557,0,null,null,0,500]],["驱动降额",1,4,["short",2,"history","",0.41566047922956545,1.0454421877755962,0,21.340172174424087,628,2,4330],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null]],["混合抖动",1,4,["hold",0,"opening","",0.172617,0.182356,0,null,null,4,500],["hold",0,"opening","",0.171334,0.182356,0,null,null,2,500],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null]],["混合并且唤醒迟到",1,4,["hold",0,"opening","",0.1751754700609766,0.1836051422334411,0,null,null,5,500],["hold",0,"opening","",0.17383517395230652,0.1836051422334411,0,null,null,3,500],["complete",12,null,"",0.4292773963062257,1.2761392485936227,0,20.532663349390468,669,0,null]],["混合抖动加条带",1,4,["hold",0,"opening","",0.172617,0.182356,0,null,null,4,500],["hold",0,"opening","",0.171334,0.182356,0,null,null,2,500],["short",4,"history","",0.369532,1.428453203536652,0,21.380283258950065,656,0,5400]],["组合压力",1,4,["hold",0,"opening","",0.1751754700609766,0.1836051422334411,0,null,null,5,500],["hold",0,"opening","",0.17383517395230652,0.1836051422334411,0,null,null,3,500],["hold",0,"opening","",0.170078,0.181557,0,null,null,0,500]],["恒定延迟",1,5,["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["主机准备抖动",1,5,["short",2,"streak","",0.3829,0.7907448427961131,0,21.42575059865534,629,2,3410],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["链路抖动",1,5,["short",2,"streak","",0.3829,0.7907448427961131,0,21.42575059865534,629,2,3410],["short",2,"streak","",0.3829,0.7907448427961131,0,21.42575059865534,629,2,3410],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["摩擦突降",1,5,["short",2,"streak","",0.3829,0.7907448427961131,0,21.42575059865534,629,2,3410],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["低摩擦条带",1,5,["short",2,"streak","",0.3829,0.7907448427961131,0,21.42575059865534,629,2,3410],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["慢 IMU 通道",1,5,["short",2,"streak","",0.3829,0.7907448427961131,0,21.42575059865534,629,2,3410],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["高 IMU 噪声",1,5,["hold",0,"opening","",0.177331,0.181183,0,null,null,2,500],["hold",0,"opening","",0.176509,0.183586353416125,0,null,null,0,500],["hold",0,"opening","",0.176509,0.183586353416125,0,null,null,0,500]],["驱动降额",1,5,["short",2,"streak","",0.3829,0.7907448427961131,0,21.42575059865534,629,2,3410],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["混合抖动",1,5,["hold",0,"opening","",0.176607,0.180353,0,null,null,4,500],["short",2,"streak","",0.3800590210982323,1.2677457447596183,0,21.417125222474716,627,2,3320],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["混合并且唤醒迟到",1,5,["short",2,"streak","",0.394979,1.0003045313654904,0,21.36195403309917,630,5,3320],["short",2,"streak","",0.39465703995303486,0.9670741380022501,0,21.47384670090932,629,3,3300],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["混合抖动加条带",1,5,["hold",0,"opening","",0.176607,0.180353,0,null,null,4,500],["short",2,"streak","",0.3800590210982323,1.2677457447596183,0,21.417125222474716,627,2,3320],["short",2,"history","",0.3160996488987401,0.87860436528383,0,21.331351243876636,626,0,4330]],["组合压力",1,5,["hold",0,"opening","",0.177464,0.18118332333429787,0,null,null,5,500],["hold",0,"opening","",0.1771541432625618,0.18344308418839878,0,null,null,3,500],["hold",0,"opening","",0.176509,0.183586353416125,0,null,null,0,500]],["恒定延迟",1,6,["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["主机准备抖动",1,6,["hold",0,"opening","",0.173629,0.194542,0,null,null,2,500],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["链路抖动",1,6,["hold",0,"opening","",0.173629,0.194542,0,null,null,2,500],["hold",0,"opening","",0.173629,0.194542,0,null,null,2,500],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["摩擦突降",1,6,["hold",0,"opening","",0.173629,0.194542,0,null,null,2,500],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["低摩擦条带",1,6,["hold",0,"opening","",0.173629,0.194542,0,null,null,2,500],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["慢 IMU 通道",1,6,["hold",0,"opening","",0.173629,0.194542,0,null,null,2,500],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["高 IMU 噪声",1,6,["hold",0,"opening","",0.173629,0.194542,0,null,null,2,500],["hold",0,"opening","",0.17337,0.192872,0,null,null,0,500],["hold",0,"opening","",0.17337,0.192872,0,null,null,0,500]],["驱动降额",1,6,["hold",0,"opening","",0.173629,0.194542,0,null,null,2,500],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["混合抖动",1,6,["hold",0,"opening","",0.174344,0.193945,0,null,null,4,500],["hold",0,"opening","",0.1740541675290176,0.192642,0,null,null,2,500],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["混合并且唤醒迟到",1,6,["hold",0,"opening","",0.1764424129402651,0.19551,0,null,null,5,500],["hold",0,"opening","",0.175839,0.194233,0,null,null,3,500],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["混合抖动加条带",1,6,["hold",0,"opening","",0.174344,0.193945,0,null,null,4,500],["hold",0,"opening","",0.1740541675290176,0.192642,0,null,null,2,500],["short",2,"history","",0.3703244573792594,0.8936996230475936,0,21.295440280183044,624,0,4330]],["组合压力",1,6,["hold",0,"opening","",0.1764424129402651,0.19551,0,null,null,5,500],["hold",0,"opening","",0.175839,0.194233,0,null,null,3,500],["hold",0,"opening","",0.17337,0.192872,0,null,null,0,500]],["恒定延迟",2,4,["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null]],["主机准备抖动",2,4,["short",2,"history","",0.36091809429832655,1.0257033941998053,0,21.515025358326007,629,2,4330],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null]],["链路抖动",2,4,["short",2,"history","",0.36091809429832655,1.0257033941998053,0,21.515025358326007,629,2,4330],["short",2,"history","",0.36091809429832655,1.0257033941998053,0,21.515025358326007,629,2,4330],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null]],["摩擦突降",2,4,["short",2,"history","",0.36091809429832655,1.0257033941998053,0,21.515025358326007,629,2,4330],["complete",12,null,"",0.459445,1.3366184459496804,0,20.832738485206225,667,0,null],["complete",12,null,"",0.459445,1.3366184459496804,0,20.832738485206225,667,0,null]],["低摩擦条带",2,4,["short",2,"history","",0.36091809429832655,1.0257033941998053,0,21.515025358326007,629,2,4330],["complete",12,null,"",0.454287,1.4843823782635424,0,20.95071602001869,666,0,null],["complete",12,null,"",0.454287,1.4843823782635424,0,20.95071602001869,666,0,null]],["慢 IMU 通道",2,4,["short",2,"history","",0.36091809429832655,1.0257033941998053,0,21.515025358326007,629,2,4330],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null]],["高 IMU 噪声",2,4,["hold",0,"opening","",0.173679,0.173986,0,null,null,2,500],["hold",0,"opening","",0.17740018057672696,0.176046,0,null,null,0,500],["hold",0,"opening","",0.17740018057672696,0.176046,0,null,null,0,500]],["驱动降额",2,4,["short",2,"history","",0.36091809429832655,1.0257033941998053,0,21.515025358326007,629,2,4330],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null]],["混合抖动",2,4,["short",2,"streak","",0.351414,0.8631688836719085,0,21.591689910663536,624,4,3300],["short",2,"streak","",0.3881587036732315,0.8624766040677877,0,21.571012963699157,626,2,3390],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null]],["混合并且唤醒迟到",2,4,["short",2,"streak","",0.3965373078350995,0.9028746135194132,0,21.423218847650368,629,5,2640],["short",2,"streak","",0.498308,0.8858418071075379,0,21.443200850857416,628,3,2640],["complete",12,null,"",0.446056,1.2488683583862155,0,20.66298493497293,667,0,null]],["混合抖动加条带",2,4,["short",2,"streak","",0.351414,0.8631688836719085,0,21.591689910663536,624,4,3300],["short",2,"streak","",0.3881587036732315,0.8624766040677877,0,21.571012963699157,626,2,3390],["complete",12,null,"",0.454287,1.4843823782635424,0,20.95071602001869,666,0,null]],["组合压力",2,4,["hold",0,"opening","",0.176341,0.17435647736684398,0,null,null,5,500],["hold",0,"opening","",0.17889113586016517,0.176564,0,null,null,3,500],["hold",0,"opening","",0.17740018057672696,0.176046,0,null,null,0,500]],["恒定延迟",2,5,["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["主机准备抖动",2,5,["short",2,"streak","",0.35561,0.676392,0,21.39989439934875,627,2,4010],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["链路抖动",2,5,["short",2,"streak","",0.35561,0.676392,0,21.39989439934875,627,2,4010],["short",2,"streak","",0.35561,0.676392,0,21.39989439934875,627,2,4010],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["摩擦突降",2,5,["short",2,"streak","",0.35561,0.676392,0,21.39989439934875,627,2,4010],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["低摩擦条带",2,5,["short",2,"streak","",0.35561,0.676392,0,21.39989439934875,627,2,4010],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["慢 IMU 通道",2,5,["short",2,"streak","",0.35561,0.676392,0,21.39989439934875,627,2,4010],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["高 IMU 噪声",2,5,["hold",0,"opening","",0.18359048950005696,0.17175721563684765,0,null,null,2,500],["hold",0,"opening","",0.1825384902228226,0.1725611063960023,0,null,null,0,500],["hold",0,"opening","",0.1825384902228226,0.1725611063960023,0,null,null,0,500]],["驱动降额",2,5,["short",2,"streak","",0.35561,0.676392,0,21.39989439934875,627,2,4010],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["混合抖动",2,5,["hold",0,"opening","",0.211707,0.312371,0,null,null,4,2500],["short",2,"early_load_residual","",0.341937,0.7284222831030518,0,21.475773222489295,626,2,2510],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["混合并且唤醒迟到",2,5,["hold",0,"opening","",0.208245,0.308812,0,null,null,5,2500],["hold",0,"opening","",0.198807,0.29964927990724943,0,null,null,3,2500],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["混合抖动加条带",2,5,["hold",0,"opening","",0.211707,0.312371,0,null,null,4,2500],["short",2,"early_load_residual","",0.341937,0.7284222831030518,0,21.475773222489295,626,2,2510],["short",2,"early_load_residual","",0.34507,0.8186955131641562,0,21.560723226867797,627,0,2510]],["组合压力",2,5,["hold",0,"opening","",0.183489,0.17209538282457781,0,null,null,5,500],["hold",0,"opening","",0.18284936622692313,0.17258749437030815,0,null,null,3,500],["hold",0,"opening","",0.1825384902228226,0.1725611063960023,0,null,null,0,500]],["恒定延迟",2,6,["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["主机准备抖动",2,6,["hold",0,"opening","",0.175556,0.182711,0,null,null,2,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["链路抖动",2,6,["hold",0,"opening","",0.175556,0.182711,0,null,null,2,500],["hold",0,"opening","",0.175556,0.182711,0,null,null,2,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["摩擦突降",2,6,["hold",0,"opening","",0.175556,0.182711,0,null,null,2,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["低摩擦条带",2,6,["hold",0,"opening","",0.175556,0.182711,0,null,null,2,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["慢 IMU 通道",2,6,["hold",0,"opening","",0.175556,0.182711,0,null,null,2,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["高 IMU 噪声",2,6,["hold",0,"opening","",0.175556,0.182711,0,null,null,2,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["驱动降额",2,6,["hold",0,"opening","",0.175556,0.182711,0,null,null,2,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["混合抖动",2,6,["hold",0,"opening","",0.175705,0.1830242984247928,0,null,null,4,500],["hold",0,"opening","",0.17622513734518638,0.18258541273677625,0,null,null,2,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["混合并且唤醒迟到",2,6,["hold",0,"opening","",0.1771990550513838,0.1837560274126565,0,null,null,5,500],["hold",0,"opening","",0.177178,0.183238,0,null,null,3,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["混合抖动加条带",2,6,["hold",0,"opening","",0.175705,0.1830242984247928,0,null,null,4,500],["hold",0,"opening","",0.17622513734518638,0.18258541273677625,0,null,null,2,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]],["组合压力",2,6,["hold",0,"opening","",0.1771990550513838,0.1837560274126565,0,null,null,5,500],["hold",0,"opening","",0.177178,0.183238,0,null,null,3,500],["hold",0,"opening","",0.17499431546435013,0.182318,0,null,null,0,500]]], sel=document.querySelector('#sel')
+const labels={failed:'失败',complete:'完整',short:'短收',hold:'保持'}, causes={history:'历史偏差',opening:'起步检查',streak:'连续偏差',early_load_residual:'负载残差',lateral_envelope:'横向约束',support_fit:'支撑拟合',forward_envelope:'前移约束',saturation:'力矩触限',twist:'超扭'}
+const note={26:"这条轨迹的抖动发生在主机准备阶段。B 恢复了规则间隔，走满十二步。接着看第 27 条。",27:"与 26 的原始总延迟完全相同，但抖动在交付后发生。B 仍只走两步，不能用主机时钟消除这部分延迟。",70:"B 的间隔误差减小，但脚掌扭转更大。距离 0.50° 上限只有 0.001692°。",8:"原第 530 行。左膝在 3,847 ms 触限，比收步请求早 483 ms。",11:"原第 533 行。即使没有力矩触限，也会出现条带扭转越线。"}
+function fmt(x,n){return x===null?'—':x.toFixed(n)}
+data.forEach(([tag,block,t,a,b],i)=>sel.add(new Option((i+1)+'　'+tag+'　'+labels[a[0]]+' → '+labels[b[0]],String(i+1))))
+function go(n){
+n=Math.max(1,Math.min(n,data.length))
+sel.value=n
+const [title,block,ms,...cols]=data[n-1]
+document.querySelectorAll('button[data-n]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.n)===n))
+document.querySelector('#prev').disabled=n===1;document.querySelector('#next').disabled=n===data.length
+document.querySelector('#where').textContent=(block?'新组 '+block:'回归与对照')+'　标称 '+ms+' ms'
+const rows=[['结果',v=>'<span class="'+(v[0]==='failed'?'fail':v[0])+'">'+labels[v[0]]+'</span>'],['计划步数',v=>v[1]],['扭转 °',v=>fmt(v[4],6)],['最大滑移 mm',v=>fmt(v[5],4)],['触限子步',v=>v[6]],['最短步长 mm',v=>fmt(v[7],3)],['最长步间隔 ms',v=>fmt(v[8],0)],['间隔误差 ms',v=>v[9]],['请求时刻 ms',v=>fmt(v[10],0)],['原因',v=>causes[v[3]]||v[3]||causes[v[2]]||v[2]||'—']]
+document.querySelector('#compare').innerHTML='<div class="table"><table><thead><tr><th>第 '+n+' 条</th><th>A 直接</th><th>B 主机</th><th>C 接收</th></tr></thead><tbody>'+rows.map(([name,f])=>'<tr><td>'+name+'</td>'+cols.map(v=>'<td>'+f(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+(note[n]?'<blockquote>'+note[n]+'</blockquote>':'')
+}
+sel.onchange=()=>go(+sel.value)
+document.querySelectorAll('button[data-n]').forEach(b=>b.onclick=()=>go(+b.dataset.n))
+document.querySelector('#prev').onclick=()=>go(+sel.value-1)
+document.querySelector('#next').onclick=()=>go(+sel.value+1)
+go(26)
+</script></html>
