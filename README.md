@@ -12,6 +12,8 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 ## 已拼装 · 第一次调试
 
+**下一轮离线开发**　[复制 Persistent 提示词与查阅 7 个 GitHub 项目的源码](docs/persistent-gait.md)。从 P0 已有结果出发，先区分主机与链路抖动，再检验起步减载和换脚减扭。
+
 **P0 主机时序对照**　[逐条查看 96 组对照](docs/p0-cases.html) · [72 条新输入与 24 条回归结果](docs/p0-results.md) · [冻结方案](docs/p0-protocol.md)。完整通过由 2/72 增至 11/72，收益集中在两个背景。原有 7 条重点失败仍在，保留 M34 默认设置。仅建议扩大离线验证。
 
 **R2 技术复核**　[根因与实验结果](docs/r2-lead-review.md) · [下一轮 Persistent 执行书](docs/r2-persistent.md) · [复算方法](docs/r2-causality.md)。三次左膝触限早于收步请求 483 ms。定时接收仅通过仿真小试，保留原步态控制器。已修复动作确认后重复使用旧观测的问题。
