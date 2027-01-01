@@ -12,7 +12,7 @@ Microduck biped robotics lab for Jetson, simulation, telemetry and replay
 
 ## 已拼装 · 第一次调试
 
-**下一轮离线开发**　[复制 Persistent 提示词与查阅 7 个 GitHub 项目的源码](docs/persistent-gait.md)。从 P0 已有结果出发，先区分主机与链路抖动，再检验起步减载和换脚减扭。
+**R37 步态复核**　[结果与下一轮最小实验](docs/crossed-results.md) · [逐例查看 304 次新积分](docs/crossed-cases.html) · [复算命令](docs/crossed-reproduction.md) · [上游核对](docs/postp0-sources.md)。96 个时序配对均保持。膝部减载和偏航修正各新增一条扭转失败，均已冻结。保留 M34 直接交付，尚未验证实机运动。[本轮原执行书](docs/persistent-gait.md)留作归档。
 
 **P0 主机时序对照**　[逐条查看 96 组对照](docs/p0-cases.html) · [72 条新输入与 24 条回归结果](docs/p0-results.md) · [冻结方案](docs/p0-protocol.md)。完整通过由 2/72 增至 11/72，收益集中在两个背景。原有 7 条重点失败仍在，保留 M34 默认设置。仅建议扩大离线验证。
 
